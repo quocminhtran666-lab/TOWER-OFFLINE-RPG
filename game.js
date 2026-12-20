@@ -1,10 +1,11 @@
 
+
 "use strict";
 
 /* =========================================
    TOWER - VÔ TẬN THÁP
    MAIN GAME CONTROLLER
-   VERSION 0.1.0
+   VERSION 0.2.0
 ========================================= */
 
 const Tower = {
@@ -16,6 +17,7 @@ const Tower = {
 
     db: null,
     currentSave: null,
+    isStarting: false,
 
     /* =====================================
        INITIALIZATION
@@ -29,20 +31,21 @@ const Tower = {
             console.log("TOWER DATABASE READY");
         } catch (error) {
             console.error("DATABASE ERROR:", error);
+
             this.showModal(
                 "LỖI HỆ THỐNG",
                 "Không thể khởi tạo bộ nhớ lưu game."
             );
         }
 
-        setTimeout(() => {
-            this.showScreen("main-menu");
-            this.updateContinueButton();
-        }, 1800);
+        this.showScreen("main-menu");
+        await this.updateContinueButton();
     },
 
     /* =====================================
        DATABASE
+       Giữ nguyên keyPath: id để tương thích
+       với dữ liệu lưu game phiên bản trước.
     ===================================== */
 
     openDatabase() {
@@ -59,7 +62,6 @@ const Tower = {
             );
 
             request.onupgradeneeded = event => {
-
                 const database = event.target.result;
 
                 if (!database.objectStoreNames.contains(
@@ -73,7 +75,14 @@ const Tower = {
             };
 
             request.onsuccess = event => {
-                resolve(event.target.result);
+                const database = event.target.result;
+
+                database.onversionchange = () => {
+                    database.close();
+                    this.db = null;
+                };
+
+                resolve(database);
             };
 
             request.onerror = () => {
@@ -85,24 +94,22 @@ const Tower = {
     getAllSaves() {
         return new Promise((resolve, reject) => {
 
+            if (!this.db) {
+                reject(new Error("Database is not ready"));
+                return;
+            }
+
             const transaction = this.db.transaction(
                 this.STORE_NAME,
                 "readonly"
             );
 
-            const store = transaction.objectStore(
-                this.STORE_NAME
-            );
+            const request = transaction
+                .objectStore(this.STORE_NAME)
+                .getAll();
 
-            const request = store.getAll();
-
-            request.onsuccess = () => {
-                resolve(request.result);
-            };
-
-            request.onerror = () => {
-                reject(request.error);
-            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
         });
     },
 
@@ -122,9 +129,7 @@ const Tower = {
                 resolve(request.result || null);
             };
 
-            request.onerror = () => {
-                reject(request.error);
-            };
+            request.onerror = () => reject(request.error);
         });
     },
 
@@ -150,17 +155,25 @@ const Tower = {
        SAVE DATA
     ===================================== */
 
-    createSave(slotId) {
+    createSave(slotId, playerName) {
+
+        const name = this.cleanName(playerName);
 
         return {
             id: slotId,
 
             player: {
-                name: "A",
+                id: "A",
+                originalName: "A",
+                name: name,
+                displayName: name,
+
                 level: 1,
                 experience: 0,
+
                 health: 100,
                 maxHealth: 100,
+
                 energy: 100,
                 maxEnergy: 100
             },
@@ -185,6 +198,18 @@ const Tower = {
         };
     },
 
+    cleanName(name) {
+        const value = String(name || "").trim();
+
+        if (!value) return "A";
+
+        return value.slice(0, 20);
+    },
+
+    /* =====================================
+       NEW GAME
+    ===================================== */
+
     async createNewGame() {
 
         if (!this.db) {
@@ -195,53 +220,183 @@ const Tower = {
             return;
         }
 
-        const saves = await this.getAllSaves();
+        try {
+            const saves = await this.getAllSaves();
 
-        let emptySlot = null;
+            let emptySlot = null;
 
-        for (let i = 1; i <= this.MAX_SLOTS; i++) {
-            if (!saves.some(save => save.id === i)) {
-                emptySlot = i;
-                break;
+            for (let i = 1; i <= this.MAX_SLOTS; i++) {
+                if (!saves.some(save => save.id === i)) {
+                    emptySlot = i;
+                    break;
+                }
             }
-        }
 
-        if (emptySlot === null) {
+            if (emptySlot === null) {
+                this.showModal(
+                    "KHÔNG CÒN Ô LƯU",
+                    "Cả 3 ô lưu đều đã được sử dụng. Hãy mở Hồ sơ A để quản lý dữ liệu."
+                );
+                return;
+            }
+
+            this.showNameForm(emptySlot);
+
+        } catch (error) {
+            console.error(error);
+
             this.showModal(
-                "KHÔNG CÒN Ô LƯU",
-                "Cả 3 ô lưu đều đã được sử dụng. Hãy mở Hồ sơ A để quản lý dữ liệu."
+                "LỖI",
+                "Không thể kiểm tra dữ liệu lưu game."
             );
-            return;
         }
-
-        const newSave = this.createSave(emptySlot);
-
-        await this.putSave(newSave);
-
-        this.currentSave = newSave;
-
-        this.enterGame();
     },
+
+    showNameForm(slotId) {
+
+        const content = `
+            <div style="text-align:left;">
+
+                <p style="margin-bottom:15px;">
+                    Hãy đặt tên cho nhân vật của anh.
+                </p>
+
+                <input
+                    id="player-name-input"
+                    type="text"
+                    maxlength="20"
+                    placeholder="Nhập tên nhân vật..."
+                    autocomplete="off"
+                    style="
+                        box-sizing:border-box;
+                        width:100%;
+                        padding:13px;
+                        background:#080d19;
+                        color:#f0d69a;
+                        border:1px solid #c5a66a;
+                        outline:none;
+                        font-size:16px;
+                    "
+                >
+
+                <button
+                    id="btn-confirm-name"
+                    style="
+                        width:100%;
+                        margin-top:18px;
+                        padding:14px;
+                        background:#c5a66a;
+                        color:#080914;
+                        border:0;
+                        font-weight:bold;
+                    "
+                >
+                    BẮT ĐẦU HÀNH TRÌNH
+                </button>
+
+            </div>
+        `;
+
+        this.showModal("TẠO NHÂN VẬT", content);
+
+        const input = document.getElementById(
+            "player-name-input"
+        );
+
+        const confirmButton = document.getElementById(
+            "btn-confirm-name"
+        );
+
+        input.focus();
+
+        const confirm = async () => {
+
+            if (this.isStarting) return;
+
+            const name = this.cleanName(input.value);
+
+            if (!input.value.trim()) {
+                input.focus();
+                input.style.borderColor = "#ff5555";
+                return;
+            }
+
+            this.isStarting = true;
+            confirmButton.disabled = true;
+
+            try {
+                const save = this.createSave(slotId, name);
+
+                await this.putSave(save);
+
+                this.currentSave = save;
+
+                this.closeModal();
+                this.enterGame();
+
+            } catch (error) {
+                console.error(error);
+
+                this.showModal(
+                    "LỖI LƯU GAME",
+                    "Không thể tạo hồ sơ mới. Vui lòng thử lại."
+                );
+
+            } finally {
+                this.isStarting = false;
+            }
+        };
+
+        confirmButton.addEventListener("click", confirm);
+
+        input.addEventListener("keydown", event => {
+            if (event.key === "Enter") {
+                confirm();
+            }
+        });
+    },
+
+    /* =====================================
+       CONTINUE GAME
+    ===================================== */
 
     async continueGame() {
 
         if (!this.db) return;
 
-        const saves = await this.getAllSaves();
+        try {
+            const saves = await this.getAllSaves();
 
-        if (saves.length === 0) {
-            this.showModal(
-                "CHƯA CÓ HÀNH TRÌNH",
-                "Anh cần bắt đầu một hành trình mới trước."
+            if (saves.length === 0) {
+                this.showModal(
+                    "CHƯA CÓ HÀNH TRÌNH",
+                    "Anh cần bắt đầu một hành trình mới trước."
+                );
+                return;
+            }
+
+            saves.sort(
+                (a, b) => b.updatedAt - a.updatedAt
             );
-            return;
+
+            this.currentSave = saves[0];
+
+            // Tương thích dữ liệu cũ
+            if (!this.currentSave.player.displayName) {
+                this.currentSave.player.displayName =
+                    this.currentSave.player.name || "A";
+            }
+
+            this.enterGame();
+
+        } catch (error) {
+            console.error(error);
+
+            this.showModal(
+                "LỖI",
+                "Không thể tải hành trình đã lưu."
+            );
         }
-
-        saves.sort((a, b) => b.updatedAt - a.updatedAt);
-
-        this.currentSave = saves[0];
-
-        this.enterGame();
     },
 
     /* =====================================
@@ -261,7 +416,34 @@ const Tower = {
         }
     },
 
+    /* =====================================
+       ENTER GAME - PHASER
+    ===================================== */
+
     enterGame() {
+
+        if (!this.currentSave) return;
+
+        if (typeof Phaser === "undefined") {
+            this.showModal(
+                "LỖI PHASER",
+                "Không thể tải bộ máy game Phaser."
+            );
+            return;
+        }
+
+        if (
+            typeof TowerEngine === "undefined" ||
+            typeof BootScene === "undefined" ||
+            typeof PreloadScene === "undefined" ||
+            typeof WorldScene === "undefined"
+        ) {
+            this.showModal(
+                "LỖI HỆ THỐNG",
+                "Không tìm thấy các thành phần khởi chạy game."
+            );
+            return;
+        }
 
         this.showScreen("game-screen");
 
@@ -269,44 +451,71 @@ const Tower = {
             "game-container"
         );
 
-        container.innerHTML = `
-            <div style="
-                display:flex;
-                flex-direction:column;
-                align-items:center;
-                justify-content:center;
-                height:100%;
-                padding:20px;
-                text-align:center;
-                color:#c5a66a;
-                font-family:monospace;
-            ">
-                <h1>TOWER</h1>
-                <p style="margin-top:15px;">
-                    TẦNG ${this.currentSave.progress.currentFloor}
-                </p>
-                <p style="margin-top:10px;color:#85889a;">
-                    Hành trình của A đã được khởi tạo.
-                </p>
-                <button id="btn-back-menu" style="
-                    margin-top:35px;
-                    padding:14px 25px;
-                    background:#171b2a;
-                    color:#f0d69a;
-                    border:1px solid #c5a66a;
-                    font-family:monospace;
-                ">
-                    QUAY VỀ MENU
-                </button>
-            </div>
+        container.innerHTML = "";
+
+        // Đăng ký các cảnh vào Phaser
+        TowerEngine.config.scene = [
+            BootScene,
+            PreloadScene,
+            WorldScene
+        ];
+
+        // Khởi chạy Phaser
+        TowerEngine.init();
+
+        this.createBackButton();
+        
+        console.log(
+            "TOWER GAME STARTED:",
+            this.currentSave.player.displayName
+        );
+    },
+
+    createBackButton() {
+
+        const gameScreen = document.getElementById(
+            "game-screen"
+        );
+
+        const oldButton = document.getElementById(
+            "btn-back-menu"
+        );
+
+        if (oldButton) oldButton.remove();
+
+        const button = document.createElement("button");
+
+        button.id = "btn-back-menu";
+        button.textContent = "QUAY VỀ MENU";
+
+        button.style.cssText = `
+            position:fixed;
+            top:12px;
+            left:12px;
+            z-index:1000;
+            padding:10px 14px;
+            background:#171b2a;
+            color:#f0d69a;
+            border:1px solid #c5a66a;
+            font-family:monospace;
         `;
 
-        document.getElementById("btn-back-menu")
-            .addEventListener("click", () => {
-                this.saveCurrentGame();
-                this.showScreen("main-menu");
-                this.updateContinueButton();
-            });
+        button.addEventListener("click", async () => {
+
+            await this.saveCurrentGame();
+
+            if (typeof TowerEngine !== "undefined") {
+                TowerEngine.destroy();
+            }
+
+            button.remove();
+
+            this.showScreen("main-menu");
+
+            await this.updateContinueButton();
+        });
+
+        gameScreen.appendChild(button);
     },
 
     /* =====================================
@@ -323,7 +532,7 @@ const Tower = {
     },
 
     /* =====================================
-       PROFILE
+       PROFILE MANAGEMENT
     ===================================== */
 
     async showProfile() {
@@ -340,6 +549,15 @@ const Tower = {
 
             if (save) {
 
+                const player = save.player || {};
+                const progress = save.progress || {};
+
+                const name = this.escapeHTML(
+                    player.displayName ||
+                    player.name ||
+                    "A"
+                );
+
                 content += `
                     <div style="
                         border:1px solid #806b45;
@@ -348,9 +566,9 @@ const Tower = {
                         text-align:left;
                     ">
                         <strong>HỒ SƠ ${i}</strong>
-                        <p>Nhân vật: A</p>
-                        <p>Tầng cao nhất: ${save.progress.highestFloor}</p>
-                        <p>Cấp độ: ${save.player.level}</p>
+                        <p>Nhân vật: ${name}</p>
+                        <p>Tầng cao nhất: ${progress.highestFloor || 1}</p>
+                        <p>Cấp độ: ${player.level || 1}</p>
                     </div>
                 `;
 
@@ -372,6 +590,16 @@ const Tower = {
         this.showModal("HỒ SƠ A", content);
     },
 
+    escapeHTML(value) {
+        return String(value).replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[char]);
+    },
+
     /* =====================================
        SETTINGS
     ===================================== */
@@ -382,6 +610,7 @@ const Tower = {
 
         const content = `
             <div style="text-align:left;">
+
                 <label>
                     <input
                         type="checkbox"
@@ -407,31 +636,24 @@ const Tower = {
                 <p style="color:#85889a;">
                     Cài đặt sẽ được lưu trên thiết bị.
                 </p>
+
             </div>
         `;
 
         this.showModal("CÀI ĐẶT", content);
 
-        setTimeout(() => {
+        const music = document.getElementById("setting-music");
+        const sound = document.getElementById("setting-sound");
 
-            const music = document.getElementById("setting-music");
-            const sound = document.getElementById("setting-sound");
+        music.addEventListener("change", () => {
+            settings.music = music.checked;
+            this.saveSettings(settings);
+        });
 
-            if (music) {
-                music.addEventListener("change", () => {
-                    settings.music = music.checked;
-                    this.saveSettings(settings);
-                });
-            }
-
-            if (sound) {
-                sound.addEventListener("change", () => {
-                    settings.sound = sound.checked;
-                    this.saveSettings(settings);
-                });
-            }
-
-        }, 0);
+        sound.addEventListener("change", () => {
+            settings.sound = sound.checked;
+            this.saveSettings(settings);
+        });
     },
 
     getSettings() {
@@ -534,11 +756,18 @@ const Tower = {
             return;
         }
 
-        const saves = await this.getAllSaves();
+        try {
+            const saves = await this.getAllSaves();
 
-        button.disabled = saves.length === 0;
+            button.disabled = saves.length === 0;
+
+        } catch (error) {
+            console.error(error);
+            button.disabled = true;
+        }
     }
 };
+
 
 /* =========================================
    START GAME
