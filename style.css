@@ -16,8 +16,6 @@
     --muted: #85889a;
 }
 
-/* RESET */
-
 * {
     margin: 0;
     padding: 0;
@@ -28,25 +26,29 @@
 html,
 body {
     width: 100%;
-    min-height: 100%;
+    height: 100%;
     overflow: hidden;
+    overscroll-behavior: none;
     background: var(--bg);
     color: var(--text);
     font-family: "Courier New", monospace;
+    touch-action: manipulation;
 }
 
 button {
     font-family: inherit;
     cursor: pointer;
+    touch-action: manipulation;
 }
 
 /* APP */
 
 #app {
-    width: 100%;
-    height: 100dvh;
-    min-height: 100dvh;
     position: relative;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
     overflow: hidden;
     background:
         radial-gradient(
@@ -70,9 +72,7 @@ button {
     display: flex;
 }
 
-/* =====================================
-   BOOT SCREEN
-===================================== */
+/* BOOT SCREEN */
 
 #boot-screen {
     align-items: center;
@@ -112,19 +112,13 @@ button {
     animation: loadingPulse 1.2s infinite;
 }
 
-/* =====================================
-   MAIN MENU
-===================================== */
+/* MAIN MENU */
 
 #main-menu {
     align-items: center;
     justify-content: center;
     background:
-        linear-gradient(
-            180deg,
-            #08091455,
-            #080914dd
-        ),
+        linear-gradient(180deg, #08091455, #080914dd),
         radial-gradient(
             ellipse at 50% 35%,
             #34334b,
@@ -205,7 +199,6 @@ button {
     font-size: 13px;
     font-weight: bold;
     letter-spacing: 2px;
-
     background:
         linear-gradient(
             90deg,
@@ -213,12 +206,10 @@ button {
             #25283a,
             #171b2a
         );
-
     border: 1px solid #806b45;
     box-shadow:
         inset 0 0 15px #00000066,
         0 4px 12px #00000055;
-
     transition:
         transform 0.2s ease,
         border-color 0.2s ease,
@@ -256,34 +247,38 @@ button {
     line-height: 2;
 }
 
-/* =====================================
-   GAME SCREEN
-===================================== */
+/* GAME SCREEN */
 
 #game-screen {
+    position: absolute;
+    inset: 0;
     background: #05060b;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
+    touch-action: none;
 }
 
 #game-container {
+    position: relative;
     width: 100%;
     height: 100%;
+    min-width: 0;
+    min-height: 0;
     overflow: hidden;
-    position: relative;
     image-rendering: pixelated;
+    touch-action: none;
 }
 
 #game-container canvas {
     display: block;
+    width: 100%;
+    height: 100%;
     image-rendering: pixelated;
-    max-width: 100%;
-    max-height: 100%;
+    touch-action: none;
 }
 
-/* =====================================
-   MODAL
-===================================== */
+/* MODAL */
 
 #modal-container {
     position: absolute;
@@ -330,16 +325,13 @@ button {
     border: 1px solid var(--gold);
 }
 
-/* =====================================
-   ANIMATIONS
-===================================== */
+/* ANIMATIONS */
 
 @keyframes bootAppear {
     from {
         opacity: 0;
         transform: scale(0.9);
     }
-
     to {
         opacity: 1;
         transform: scale(1);
@@ -350,7 +342,6 @@ button {
     0%, 100% {
         opacity: 0.3;
     }
-
     50% {
         opacity: 1;
     }
@@ -361,16 +352,13 @@ button {
         opacity: 0;
         transform: translateY(15px);
     }
-
     to {
         opacity: 1;
         transform: translateY(0);
     }
 }
 
-/* =====================================
-   SMALL SCREENS
-===================================== */
+/* SMALL SCREENS */
 
 @media (max-height: 650px) {
     .game-header {
@@ -388,5 +376,15 @@ button {
 
     .menu-content footer {
         margin-top: 25px;
+    }
+}
+
+@media (max-width: 380px) {
+    .game-header h1 {
+        letter-spacing: 5px;
+    }
+
+    .game-header p {
+        letter-spacing: 5px;
     }
 }
