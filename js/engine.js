@@ -6,10 +6,12 @@
 // ======================================
 
 const TowerEngine = {
+
     game: null,
 
     config: {
         type: Phaser.AUTO,
+
         parent: "game-container",
 
         backgroundColor: "#080d19",
@@ -27,26 +29,47 @@ const TowerEngine = {
         physics: {
             default: "arcade",
             arcade: {
-                gravity: { y: 900 },
+                gravity: {
+                    y: 900
+                },
                 debug: false
             }
+        },
+
+        input: {
+            activePointers: 3
+        },
+
+        render: {
+            antialias: false,
+            pixelArt: true,
+            roundPixels: true
         },
 
         scene: []
     },
 
     init() {
-        if (this.game) {
-            this.game.destroy(true);
+
+        this.destroy();
+
+        const container = document.getElementById(
+            "game-container"
+        );
+
+        if (!container) {
+            throw new Error("Game container not found.");
         }
 
         this.game = new Phaser.Game(this.config);
 
-        console.log("TOWER: Phaser Engine initialized.");
+        console.log("TOWER ENGINE STARTED");
+
         return this.game;
     },
 
     destroy() {
+
         if (this.game) {
             this.game.destroy(true);
             this.game = null;
