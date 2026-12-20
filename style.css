@@ -1,0 +1,392 @@
+
+/* =====================================
+   TOWER - VÔ TẬN THÁP
+   DARK FANTASY PIXEL ART
+   MAIN UI STYLE
+===================================== */
+
+:root {
+    --bg: #080914;
+    --bg-light: #111426;
+    --panel: #171b2a;
+    --gold: #c5a66a;
+    --gold-light: #f0d69a;
+    --red: #8b2635;
+    --text: #e8e5dc;
+    --muted: #85889a;
+}
+
+/* RESET */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+    width: 100%;
+    min-height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Courier New", monospace;
+}
+
+button {
+    font-family: inherit;
+    cursor: pointer;
+}
+
+/* APP */
+
+#app {
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(
+            ellipse at 50% 45%,
+            #20243a 0%,
+            #101323 38%,
+            #080914 78%
+        );
+}
+
+/* SCREENS */
+
+.screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    overflow: hidden;
+}
+
+.screen.active {
+    display: flex;
+}
+
+/* =====================================
+   BOOT SCREEN
+===================================== */
+
+#boot-screen {
+    align-items: center;
+    justify-content: center;
+    background:
+        radial-gradient(circle, #25243a, #080914 70%);
+    z-index: 10;
+}
+
+.boot-content {
+    text-align: center;
+    animation: bootAppear 2s ease both;
+}
+
+.game-logo {
+    font-size: clamp(52px, 15vw, 100px);
+    font-weight: 900;
+    letter-spacing: 12px;
+    color: var(--gold-light);
+    text-shadow:
+        0 0 10px #c5a66a66,
+        0 0 35px #c5a66a44;
+}
+
+.game-subtitle {
+    margin-top: 12px;
+    font-size: 13px;
+    letter-spacing: 8px;
+    color: var(--gold);
+}
+
+.loading-text {
+    margin-top: 55px;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 4px;
+    animation: loadingPulse 1.2s infinite;
+}
+
+/* =====================================
+   MAIN MENU
+===================================== */
+
+#main-menu {
+    align-items: center;
+    justify-content: center;
+    background:
+        linear-gradient(
+            180deg,
+            #08091455,
+            #080914dd
+        ),
+        radial-gradient(
+            ellipse at 50% 35%,
+            #34334b,
+            #111426 55%,
+            #080914
+        );
+}
+
+.menu-background {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.5;
+    background:
+        linear-gradient(
+            90deg,
+            transparent 49.8%,
+            #c5a66a12 50%,
+            transparent 50.2%
+        ),
+        repeating-linear-gradient(
+            0deg,
+            transparent 0px,
+            transparent 3px,
+            #ffffff05 4px
+        );
+}
+
+.menu-content {
+    position: relative;
+    z-index: 1;
+    width: min(90%, 430px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    animation: menuAppear 1.2s ease both;
+}
+
+/* LOGO */
+
+.game-header {
+    margin-bottom: 65px;
+}
+
+.game-header h1 {
+    font-size: clamp(58px, 17vw, 92px);
+    font-weight: 900;
+    letter-spacing: 10px;
+    color: var(--gold-light);
+    text-shadow:
+        3px 3px 0 #634c2b,
+        0 0 25px #c5a66a55;
+}
+
+.game-header p {
+    margin-top: 8px;
+    font-size: 12px;
+    letter-spacing: 9px;
+    color: var(--gold);
+}
+
+/* MENU BUTTONS */
+
+.menu-buttons {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+.menu-buttons button {
+    position: relative;
+    width: 100%;
+    min-height: 54px;
+    padding: 15px 12px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 2px;
+
+    background:
+        linear-gradient(
+            90deg,
+            #171b2a,
+            #25283a,
+            #171b2a
+        );
+
+    border: 1px solid #806b45;
+    box-shadow:
+        inset 0 0 15px #00000066,
+        0 4px 12px #00000055;
+
+    transition:
+        transform 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        background 0.2s ease;
+}
+
+.menu-buttons button::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 1px solid #c5a66a22;
+    pointer-events: none;
+}
+
+.menu-buttons button:active {
+    transform: scale(0.97);
+    border-color: var(--gold-light);
+    color: var(--gold-light);
+    background: #353044;
+}
+
+.menu-buttons button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+/* FOOTER */
+
+.menu-content footer {
+    margin-top: 55px;
+    color: var(--muted);
+    font-size: 9px;
+    letter-spacing: 2px;
+    line-height: 2;
+}
+
+/* =====================================
+   GAME SCREEN
+===================================== */
+
+#game-screen {
+    background: #05060b;
+    align-items: center;
+    justify-content: center;
+}
+
+#game-container {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    position: relative;
+    image-rendering: pixelated;
+}
+
+#game-container canvas {
+    display: block;
+    image-rendering: pixelated;
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* =====================================
+   MODAL
+===================================== */
+
+#modal-container {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: #000000bb;
+}
+
+#modal-container.modal-hidden {
+    display: none;
+}
+
+.modal-box {
+    width: 100%;
+    max-width: 360px;
+    padding: 25px 20px;
+    text-align: center;
+    background: var(--panel);
+    border: 1px solid var(--gold);
+    box-shadow: 0 0 35px #000000aa;
+}
+
+.modal-box h2 {
+    margin-bottom: 20px;
+    color: var(--gold-light);
+    font-size: 20px;
+}
+
+#modal-content {
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+#modal-close {
+    margin-top: 25px;
+    padding: 12px 30px;
+    color: var(--gold-light);
+    background: #25283a;
+    border: 1px solid var(--gold);
+}
+
+/* =====================================
+   ANIMATIONS
+===================================== */
+
+@keyframes bootAppear {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes loadingPulse {
+    0%, 100% {
+        opacity: 0.3;
+    }
+
+    50% {
+        opacity: 1;
+    }
+}
+
+@keyframes menuAppear {
+    from {
+        opacity: 0;
+        transform: translateY(15px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* =====================================
+   SMALL SCREENS
+===================================== */
+
+@media (max-height: 650px) {
+    .game-header {
+        margin-bottom: 30px;
+    }
+
+    .menu-buttons {
+        gap: 9px;
+    }
+
+    .menu-buttons button {
+        min-height: 46px;
+        padding: 11px;
+    }
+
+    .menu-content footer {
+        margin-top: 25px;
+    }
+}
