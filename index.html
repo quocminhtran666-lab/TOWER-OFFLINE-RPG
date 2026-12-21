@@ -6,22 +6,24 @@
 
     <meta name="viewport"
           content="width=device-width,
-          initial-scale=1.0,
-          maximum-scale=1.0,
-          user-scalable=no,
-          viewport-fit=cover">
+                   initial-scale=1.0,
+                   maximum-scale=1.0,
+                   user-scalable=no,
+                   viewport-fit=cover">
 
     <meta name="theme-color" content="#080914">
-
     <meta name="description"
-          content="TOWER - Dark Fantasy Pixel Art Action RPG">
+          content="TOWER - Vô Tận Tháp. Dark Fantasy Pixel Art Action RPG.">
 
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style"
+          content="black-translucent">
 
     <title>TOWER - Vô Tận Tháp</title>
 
-    <!-- CSS -->
-    <link rel="stylesheet" href="style.css">
+    <!-- GAME CSS -->
+    <link rel="stylesheet" href="style.css?v=0421">
 
     <!-- PHASER 3 OFFLINE -->
     <script src="assets/vendor/phaser.min.js"></script>
@@ -31,10 +33,7 @@
 
 <div id="app">
 
-    <!-- ============================= -->
     <!-- BOOT SCREEN -->
-    <!-- ============================= -->
-
     <section id="boot-screen" class="screen active">
 
         <div class="boot-content">
@@ -54,10 +53,7 @@
     </section>
 
 
-    <!-- ============================= -->
     <!-- MAIN MENU -->
-    <!-- ============================= -->
-
     <section id="main-menu" class="screen">
 
         <div class="menu-background"></div>
@@ -71,7 +67,6 @@
                 <p>VÔ TẬN THÁP</p>
 
             </header>
-
 
             <nav class="menu-buttons">
 
@@ -93,7 +88,6 @@
 
             </nav>
 
-
             <footer>
 
                 <p>
@@ -101,7 +95,7 @@
                 </p>
 
                 <p>
-                    VERSION 0.1.0
+                    VERSION 0.4.2
                 </p>
 
             </footer>
@@ -111,10 +105,7 @@
     </section>
 
 
-    <!-- ============================= -->
     <!-- GAME SCREEN -->
-    <!-- ============================= -->
-
     <section id="game-screen" class="screen">
 
         <div id="game-container"></div>
@@ -122,10 +113,7 @@
     </section>
 
 
-    <!-- ============================= -->
     <!-- MODAL -->
-    <!-- ============================= -->
-
     <div id="modal-container" class="modal-hidden">
 
         <div class="modal-box">
@@ -145,44 +133,26 @@
 </div>
 
 
-<!-- ================================= -->
 <!-- CORE SYSTEMS -->
-<!-- ================================= -->
-
-<script src="js/core/constants.js"></script>
-
-<script src="js/core/player.js"></script>
-
-<script src="js/core/database.js"></script>
-
-<script src="js/core/settings.js"></script>
-
-<script src="js/core/event-bus.js"></script>
+<script src="js/core/constants.js?v=0421"></script>
+<script src="js/core/player.js?v=0421"></script>
+<script src="js/core/database.js?v=0421"></script>
+<script src="js/core/settings.js?v=0421"></script>
+<script src="js/core/event-bus.js?v=0421"></script>
 
 
-<!-- ================================= -->
 <!-- GAME SCENES -->
-<!-- ================================= -->
-
-<script src="js/scenes/BootScene.js"></script>
-
-<script src="js/scenes/PreloadScene.js"></script>
-
-<script src="js/scenes/WorldScene.js"></script>
+<script src="js/scenes/BootScene.js?v=0421"></script>
+<script src="js/scenes/PreloadScene.js?v=0421"></script>
+<script src="js/scenes/WorldScene.js?v=0421"></script>
 
 
-<!-- ================================= -->
 <!-- PHASER ENGINE -->
-<!-- ================================= -->
-
-<script src="js/engine.js"></script>
+<script src="js/engine.js?v=0421"></script>
 
 
-<!-- ================================= -->
 <!-- MAIN CONTROLLER -->
-<!-- ================================= -->
-
-<script src="game.js"></script>
+<script src="game.js?v=0421"></script>
 
 </body>
 </html>
