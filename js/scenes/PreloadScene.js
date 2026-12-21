@@ -1,6 +1,12 @@
 
 "use strict";
 
+/* =========================================
+   TOWER - VÔ TẬN THÁP
+   PRELOAD SCENE
+   VERSION 0.3.1
+========================================= */
+
 class PreloadScene extends Phaser.Scene {
 
     constructor() {
@@ -28,10 +34,10 @@ class PreloadScene extends Phaser.Scene {
         // TẢI HÌNH NHÂN VẬT A
         this.load.image(
             "player_idle",
-            "assets/characters/player/A_idle_reference.png"
+            "/TOWER-OFFLINE-RPG/assets/characters/player/A_idle_reference.png"
         );
 
-        // THANH TIẾN TRÌNH
+        // THEO DÕI TIẾN TRÌNH TẢI
         this.load.on("progress", (value) => {
 
             progressBar.clear();
@@ -55,18 +61,36 @@ class PreloadScene extends Phaser.Scene {
             );
         });
 
+        // KIỂM TRA LỖI TẢI ASSET
         this.load.on("loaderror", (file) => {
+
             console.error(
                 "TOWER LOAD ERROR:",
                 file.key,
                 file.src
             );
+
+            if (file.key === "player_idle") {
+                loadingText.setText("KHÔNG TẢI ĐƯỢC NHÂN VẬT A");
+            }
         });
 
+        // HOÀN TẤT
         this.load.on("complete", () => {
 
             progressBar.destroy();
-            loadingText.destroy();
+
+            if (this.textures.exists("player_idle")) {
+                loadingText.setText("NHÂN VẬT A ĐÃ TẢI");
+                console.log("TOWER: PLAYER A LOADED");
+            } else {
+                loadingText.setText("PLAYER A LOAD FAILED");
+                console.error("TOWER: PLAYER A NOT FOUND");
+            }
+
+            this.time.delayedCall(500, () => {
+                loadingText.destroy();
+            });
 
             console.log("TOWER: ASSETS LOADED");
         });
