@@ -4,7 +4,8 @@
 /* =========================================
    TOWER - VÔ TẬN THÁP
    MAIN GAME CONTROLLER
-   VERSION 0.3.0
+   VERSION 0.4.1
+   SAFE SAVE SYSTEM
 ========================================= */
 
 const Tower = {
@@ -16,19 +17,32 @@ const Tower = {
 
     db: null,
     currentSave: null,
+
     isStarting: false,
+    isInitialized: false,
+    isBindingEvents: false,
 
     /* =====================================
        INITIALIZATION
     ===================================== */
 
     async init() {
+
+        if (this.isInitialized) return;
+
+        this.isInitialized = true;
+
         this.bindEvents();
+        this.bindSaveEvents();
 
         try {
+
             this.db = await this.openDatabase();
+
             console.log("TOWER DATABASE READY");
+
         } catch (error) {
+
             console.error("DATABASE ERROR:", error);
 
             this.showModal(
@@ -38,6 +52,7 @@ const Tower = {
         }
 
         this.showScreen("main-menu");
+
         await this.updateContinueButton();
     },
 
@@ -46,10 +61,15 @@ const Tower = {
     ===================================== */
 
     openDatabase() {
+
         return new Promise((resolve, reject) => {
 
             if (!window.indexedDB) {
-                reject(new Error("IndexedDB is not supported"));
+
+                reject(
+                    new Error("IndexedDB is not supported")
+                );
+
                 return;
             }
 
@@ -59,23 +79,32 @@ const Tower = {
             );
 
             request.onupgradeneeded = event => {
+
                 const database = event.target.result;
 
-                if (!database.objectStoreNames.contains(
-                    this.STORE_NAME
-                )) {
+                if (
+                    !database.objectStoreNames.contains(
+                        this.STORE_NAME
+                    )
+                ) {
+
                     database.createObjectStore(
                         this.STORE_NAME,
-                        { keyPath: "id" }
+                        {
+                            keyPath: "id"
+                        }
                     );
                 }
             };
 
             request.onsuccess = event => {
+
                 const database = event.target.result;
 
                 database.onversionchange = () => {
+
                     database.close();
+
                     this.db = null;
                 };
 
@@ -83,16 +112,29 @@ const Tower = {
             };
 
             request.onerror = () => {
+
                 reject(request.error);
+            };
+
+            request.onblocked = () => {
+
+                console.warn(
+                    "TOWER DATABASE OPEN BLOCKED"
+                );
             };
         });
     },
 
     getAllSaves() {
+
         return new Promise((resolve, reject) => {
 
             if (!this.db) {
-                reject(new Error("Database is not ready"));
+
+                reject(
+                    new Error("Database is not ready")
+                );
+
                 return;
             }
 
@@ -105,13 +147,30 @@ const Tower = {
                 .objectStore(this.STORE_NAME)
                 .getAll();
 
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+
+                resolve(request.result || []);
+            };
+
+            request.onerror = () => {
+
+                reject(request.error);
+            };
         });
     },
 
     getSave(id) {
+
         return new Promise((resolve, reject) => {
+
+            if (!this.db) {
+
+                reject(
+                    new Error("Database is not ready")
+                );
+
+                return;
+            }
 
             const transaction = this.db.transaction(
                 this.STORE_NAME,
@@ -123,15 +182,29 @@ const Tower = {
                 .get(id);
 
             request.onsuccess = () => {
+
                 resolve(request.result || null);
             };
 
-            request.onerror = () => reject(request.error);
+            request.onerror = () => {
+
+                reject(request.error);
+            };
         });
     },
 
     putSave(save) {
+
         return new Promise((resolve, reject) => {
+
+            if (!this.db) {
+
+                reject(
+                    new Error("Database is not ready")
+                );
+
+                return;
+            }
 
             const transaction = this.db.transaction(
                 this.STORE_NAME,
@@ -142,17 +215,33 @@ const Tower = {
                 this.STORE_NAME
             ).put(save);
 
-            transaction.oncomplete = () => resolve(true);
-            transaction.onerror = () => reject(transaction.error);
-            transaction.onabort = () => reject(transaction.error);
+            transaction.oncomplete = () => {
+
+                resolve(true);
+            };
+
+            transaction.onerror = () => {
+
+                reject(transaction.error);
+            };
+
+            transaction.onabort = () => {
+
+                reject(transaction.error);
+            };
         });
     },
 
     deleteSave(slotId) {
+
         return new Promise((resolve, reject) => {
 
             if (!this.db) {
-                reject(new Error("Database is not ready"));
+
+                reject(
+                    new Error("Database is not ready")
+                );
+
                 return;
             }
 
@@ -166,15 +255,22 @@ const Tower = {
             ).delete(slotId);
 
             transaction.oncomplete = () => {
-                console.log("TOWER SAVE DELETED:", slotId);
+
+                console.log(
+                    "TOWER SAVE DELETED:",
+                    slotId
+                );
+
                 resolve(true);
             };
 
             transaction.onerror = () => {
+
                 reject(transaction.error);
             };
 
             transaction.onabort = () => {
+
                 reject(transaction.error);
             };
         });
@@ -188,51 +284,147 @@ const Tower = {
 
         const name = this.cleanName(playerName);
 
+        const now = Date.now();
+
         return {
+
             id: slotId,
 
             player: {
+
                 id: "A",
+
                 originalName: "A",
+
                 name: name,
+
                 displayName: name,
 
                 level: 1,
+
                 experience: 0,
 
                 health: 100,
+
                 maxHealth: 100,
 
                 energy: 100,
+
                 maxEnergy: 100
             },
 
             progress: {
+
                 currentFloor: 1,
+
                 highestFloor: 1,
+
                 defeatedBosses: [],
+
                 collectedPowers: []
             },
 
             inventory: [],
+
             skills: [],
 
             settings: {
+
                 music: true,
+
                 sound: true
             },
 
-            createdAt: Date.now(),
-            updatedAt: Date.now()
+            createdAt: now,
+
+            updatedAt: now
         };
     },
 
     cleanName(name) {
+
         const value = String(name || "").trim();
 
         if (!value) return "A";
 
         return value.slice(0, 20);
+    },
+
+    /* =====================================
+       NORMALIZE OLD SAVE
+    ===================================== */
+
+    normalizeSave(save) {
+
+        if (!save || typeof save !== "object") {
+            return null;
+        }
+
+        if (
+            !Number.isInteger(save.id) ||
+            save.id < 1 ||
+            save.id > this.MAX_SLOTS
+        ) {
+            return null;
+        }
+
+        save.player = save.player || {};
+
+        save.player.id = "A";
+
+        save.player.originalName = "A";
+
+        save.player.name =
+            save.player.name ||
+            save.player.displayName ||
+            "A";
+
+        save.player.displayName =
+            save.player.displayName ||
+            save.player.name;
+
+        save.player.level =
+            save.player.level || 1;
+
+        save.player.experience =
+            save.player.experience || 0;
+
+        save.player.health ??= 100;
+
+        save.player.maxHealth ??= 100;
+
+        save.player.energy ??= 100;
+
+        save.player.maxEnergy ??= 100;
+
+        save.progress = save.progress || {};
+
+        save.progress.currentFloor ??= 1;
+
+        save.progress.highestFloor ??= 1;
+
+        save.progress.defeatedBosses ??= [];
+
+        save.progress.collectedPowers ??= [];
+
+        save.inventory = Array.isArray(save.inventory)
+            ? save.inventory
+            : [];
+
+        save.skills = Array.isArray(save.skills)
+            ? save.skills
+            : [];
+
+        save.settings = save.settings || {
+            music: true,
+            sound: true
+        };
+
+        save.createdAt ??= Date.now();
+
+        save.updatedAt ??= save.createdAt;
+
+        return save;
     },
 
     /* =====================================
@@ -242,36 +434,51 @@ const Tower = {
     async createNewGame() {
 
         if (!this.db) {
+
             this.showModal(
                 "CHƯA SẴN SÀNG",
                 "Hệ thống lưu game chưa khởi tạo xong."
             );
+
             return;
         }
 
         try {
+
             const saves = await this.getAllSaves();
 
             let emptySlot = null;
 
-            for (let i = 1; i <= this.MAX_SLOTS; i++) {
-                if (!saves.some(save => save.id === i)) {
+            for (
+                let i = 1;
+                i <= this.MAX_SLOTS;
+                i++
+            ) {
+
+                if (
+                    !saves.some(save => save.id === i)
+                ) {
+
                     emptySlot = i;
+
                     break;
                 }
             }
 
             if (emptySlot === null) {
+
                 this.showModal(
                     "KHÔNG CÒN Ô LƯU",
                     "Cả 3 ô lưu đều đã được sử dụng. Hãy mở Hồ sơ A để quản lý dữ liệu."
                 );
+
                 return;
             }
 
             this.showNameForm(emptySlot);
 
         } catch (error) {
+
             console.error(error);
 
             this.showModal(
@@ -326,7 +533,10 @@ const Tower = {
             </div>
         `;
 
-        this.showModal("TẠO NHÂN VẬT", content);
+        this.showModal(
+            "TẠO NHÂN VẬT",
+            content
+        );
 
         const input = document.getElementById(
             "player-name-input"
@@ -342,28 +552,36 @@ const Tower = {
 
             if (this.isStarting) return;
 
-            const name = this.cleanName(input.value);
-
             if (!input.value.trim()) {
+
                 input.focus();
+
                 input.style.borderColor = "#ff5555";
+
                 return;
             }
 
             this.isStarting = true;
+
             confirmButton.disabled = true;
 
             try {
-                const save = this.createSave(slotId, name);
+
+                const save = this.createSave(
+                    slotId,
+                    input.value
+                );
 
                 await this.putSave(save);
 
                 this.currentSave = save;
 
                 this.closeModal();
+
                 this.enterGame();
 
             } catch (error) {
+
                 console.error(error);
 
                 this.showModal(
@@ -372,17 +590,25 @@ const Tower = {
                 );
 
             } finally {
+
                 this.isStarting = false;
             }
         };
 
-        confirmButton.addEventListener("click", confirm);
+        confirmButton.addEventListener(
+            "click",
+            confirm
+        );
 
-        input.addEventListener("keydown", event => {
-            if (event.key === "Enter") {
-                confirm();
+        input.addEventListener(
+            "keydown",
+            event => {
+
+                if (event.key === "Enter") {
+                    confirm();
+                }
             }
-        });
+        );
     },
 
     /* =====================================
@@ -394,30 +620,35 @@ const Tower = {
         if (!this.db) return;
 
         try {
+
             const saves = await this.getAllSaves();
 
-            if (saves.length === 0) {
+            const validSaves = saves
+                .map(save => this.normalizeSave(save))
+                .filter(Boolean);
+
+            if (validSaves.length === 0) {
+
                 this.showModal(
                     "CHƯA CÓ HÀNH TRÌNH",
                     "Anh cần bắt đầu một hành trình mới trước."
                 );
+
                 return;
             }
 
-            saves.sort(
-                (a, b) => b.updatedAt - a.updatedAt
+            validSaves.sort(
+                (a, b) =>
+                    (b.updatedAt || 0) -
+                    (a.updatedAt || 0)
             );
 
-            this.currentSave = saves[0];
-
-            if (!this.currentSave.player.displayName) {
-                this.currentSave.player.displayName =
-                    this.currentSave.player.name || "A";
-            }
+            this.currentSave = validSaves[0];
 
             this.enterGame();
 
         } catch (error) {
+
             console.error(error);
 
             this.showModal(
@@ -433,11 +664,15 @@ const Tower = {
 
     showScreen(screenId) {
 
-        document.querySelectorAll(".screen").forEach(screen => {
-            screen.classList.remove("active");
-        });
+        document.querySelectorAll(".screen")
+            .forEach(screen => {
 
-        const target = document.getElementById(screenId);
+                screen.classList.remove("active");
+            });
+
+        const target = document.getElementById(
+            screenId
+        );
 
         if (target) {
             target.classList.add("active");
@@ -445,7 +680,7 @@ const Tower = {
     },
 
     /* =====================================
-       ENTER GAME - PHASER
+       ENTER GAME
     ===================================== */
 
     enterGame() {
@@ -453,10 +688,12 @@ const Tower = {
         if (!this.currentSave) return;
 
         if (typeof Phaser === "undefined") {
+
             this.showModal(
                 "LỖI PHASER",
                 "Không thể tải bộ máy game Phaser."
             );
+
             return;
         }
 
@@ -466,18 +703,34 @@ const Tower = {
             typeof PreloadScene === "undefined" ||
             typeof WorldScene === "undefined"
         ) {
+
             this.showModal(
                 "LỖI HỆ THỐNG",
                 "Không tìm thấy các thành phần khởi chạy game."
             );
+
             return;
         }
-
-        this.showScreen("game-screen");
 
         const container = document.getElementById(
             "game-container"
         );
+
+        if (!container) {
+
+            this.showModal(
+                "LỖI GIAO DIỆN",
+                "Không tìm thấy khu vực hiển thị game."
+            );
+
+            return;
+        }
+
+        this.currentSave = this.normalizeSave(
+            this.currentSave
+        );
+
+        this.showScreen("game-screen");
 
         container.innerHTML = "";
 
@@ -487,15 +740,36 @@ const Tower = {
             WorldScene
         ];
 
-        TowerEngine.init();
+        try {
 
-        this.createBackButton();
+            TowerEngine.init();
 
-        console.log(
-            "TOWER GAME STARTED:",
-            this.currentSave.player.displayName
-        );
+            this.createBackButton();
+
+            console.log(
+                "TOWER GAME STARTED:",
+                this.currentSave.player.displayName
+            );
+
+        } catch (error) {
+
+            console.error(
+                "TOWER START ERROR:",
+                error
+            );
+
+            this.showScreen("main-menu");
+
+            this.showModal(
+                "LỖI KHỞI ĐỘNG",
+                "Không thể khởi động game. Hãy kiểm tra Console."
+            );
+        }
     },
+
+    /* =====================================
+       BACK BUTTON
+    ===================================== */
 
     createBackButton() {
 
@@ -507,11 +781,14 @@ const Tower = {
             "btn-back-menu"
         );
 
-        if (oldButton) oldButton.remove();
+        if (oldButton) {
+            oldButton.remove();
+        }
 
         const button = document.createElement("button");
 
         button.id = "btn-back-menu";
+
         button.textContent = "QUAY VỀ MENU";
 
         button.style.cssText = `
@@ -526,20 +803,37 @@ const Tower = {
             font-family:monospace;
         `;
 
-        button.addEventListener("click", async () => {
+        button.addEventListener(
+            "click",
+            async () => {
 
-            await this.saveCurrentGame();
+                button.disabled = true;
 
-            if (typeof TowerEngine !== "undefined") {
-                TowerEngine.destroy();
+                try {
+
+                    await this.saveCurrentGame();
+
+                    TowerEngine.destroy();
+
+                    button.remove();
+
+                    this.showScreen("main-menu");
+
+                    await this.updateContinueButton();
+
+                } catch (error) {
+
+                    console.error(error);
+
+                    button.disabled = false;
+
+                    this.showModal(
+                        "LỖI LƯU GAME",
+                        "Không thể lưu hành trình. Hãy thử lại."
+                    );
+                }
             }
-
-            button.remove();
-
-            this.showScreen("main-menu");
-
-            await this.updateContinueButton();
-        });
+        );
 
         gameScreen.appendChild(button);
     },
@@ -550,11 +844,70 @@ const Tower = {
 
     async saveCurrentGame() {
 
-        if (!this.currentSave || !this.db) return;
+        if (!this.currentSave || !this.db) {
+            return false;
+        }
 
         this.currentSave.updatedAt = Date.now();
 
         await this.putSave(this.currentSave);
+
+        console.log(
+            "TOWER GAME SAVED:",
+            this.currentSave.id
+        );
+
+        return true;
+    },
+
+    /* =====================================
+       AUTO SAVE ON PAGE HIDE
+    ===================================== */
+
+    bindSaveEvents() {
+
+        document.addEventListener(
+            "visibilitychange",
+            () => {
+
+                if (
+                    document.visibilityState === "hidden" &&
+                    this.currentSave &&
+                    this.db
+                ) {
+
+                    this.saveCurrentGame().catch(
+                        error => {
+                            console.error(
+                                "TOWER AUTO SAVE ERROR:",
+                                error
+                            );
+                        }
+                    );
+                }
+            }
+        );
+
+        window.addEventListener(
+            "pagehide",
+            () => {
+
+                if (
+                    this.currentSave &&
+                    this.db
+                ) {
+
+                    this.saveCurrentGame().catch(
+                        error => {
+                            console.error(
+                                "TOWER PAGE SAVE ERROR:",
+                                error
+                            );
+                        }
+                    );
+                }
+            }
+        );
     },
 
     /* =====================================
@@ -565,95 +918,121 @@ const Tower = {
 
         if (!this.db) return;
 
-        const saves = await this.getAllSaves();
+        try {
 
-        let content = "";
+            const saves = await this.getAllSaves();
 
-        for (let i = 1; i <= this.MAX_SLOTS; i++) {
+            let content = "";
 
-            const save = saves.find(item => item.id === i);
+            for (
+                let i = 1;
+                i <= this.MAX_SLOTS;
+                i++
+            ) {
 
-            if (save) {
-
-                const player = save.player || {};
-                const progress = save.progress || {};
-
-                const name = this.escapeHTML(
-                    player.displayName ||
-                    player.name ||
-                    "A"
+                const save = saves.find(
+                    item => item.id === i
                 );
 
-                content += `
-                    <div style="
-                        border:1px solid #806b45;
-                        padding:12px;
-                        margin-bottom:10px;
-                        text-align:left;
-                    ">
+                if (save) {
 
-                        <strong>HỒ SƠ ${i}</strong>
+                    const player = save.player || {};
 
-                        <p>Nhân vật: ${name}</p>
+                    const progress = save.progress || {};
 
-                        <p>
-                            Tầng cao nhất:
-                            ${progress.highestFloor || 1}
-                        </p>
-
-                        <p>
-                            Cấp độ:
-                            ${player.level || 1}
-                        </p>
-
-                        <button
-                            class="btn-delete-save"
-                            data-slot="${i}"
-                            style="
-                                width:100%;
-                                padding:11px;
-                                margin-top:8px;
-                                background:#54252b;
-                                color:#ffdada;
-                                border:1px solid #a34c55;
-                                font-weight:bold;
-                            "
-                        >
-                            XÓA HỒ SƠ
-                        </button>
-
-                    </div>
-                `;
-
-            } else {
-
-                content += `
-                    <div style="
-                        border:1px dashed #555;
-                        padding:12px;
-                        margin-bottom:10px;
-                        color:#85889a;
-                    ">
-                        Ô lưu ${i} - Trống
-                    </div>
-                `;
-            }
-        }
-
-        this.showModal("HỒ SƠ A", content);
-
-        document.querySelectorAll(".btn-delete-save")
-            .forEach(button => {
-
-                button.addEventListener("click", () => {
-
-                    const slotId = Number(
-                        button.dataset.slot
+                    const name = this.escapeHTML(
+                        player.displayName ||
+                        player.name ||
+                        "A"
                     );
 
-                    this.confirmDeleteSave(slotId);
-                });
+                    content += `
+                        <div style="
+                            border:1px solid #806b45;
+                            padding:12px;
+                            margin-bottom:10px;
+                            text-align:left;
+                        ">
+
+                            <strong>HỒ SƠ ${i}</strong>
+
+                            <p>Nhân vật: ${name}</p>
+
+                            <p>
+                                Tầng cao nhất:
+                                ${progress.highestFloor || 1}
+                            </p>
+
+                            <p>
+                                Cấp độ:
+                                ${player.level || 1}
+                            </p>
+
+                            <button
+                                class="btn-delete-save"
+                                data-slot="${i}"
+                                style="
+                                    width:100%;
+                                    padding:11px;
+                                    margin-top:8px;
+                                    background:#54252b;
+                                    color:#ffdada;
+                                    border:1px solid #a34c55;
+                                    font-weight:bold;
+                                "
+                            >
+                                XÓA HỒ SƠ
+                            </button>
+
+                        </div>
+                    `;
+
+                } else {
+
+                    content += `
+                        <div style="
+                            border:1px dashed #555;
+                            padding:12px;
+                            margin-bottom:10px;
+                            color:#85889a;
+                        ">
+                            Ô lưu ${i} - Trống
+                        </div>
+                    `;
+                }
+            }
+
+            this.showModal(
+                "HỒ SƠ A",
+                content
+            );
+
+            document.querySelectorAll(
+                ".btn-delete-save"
+            ).forEach(button => {
+
+                button.addEventListener(
+                    "click",
+                    () => {
+
+                        const slotId = Number(
+                            button.dataset.slot
+                        );
+
+                        this.confirmDeleteSave(slotId);
+                    }
+                );
             });
+
+        } catch (error) {
+
+            console.error(error);
+
+            this.showModal(
+                "LỖI",
+                "Không thể đọc danh sách hồ sơ."
+            );
+        }
     },
 
     confirmDeleteSave(slotId) {
@@ -706,10 +1085,16 @@ const Tower = {
             </div>
         `;
 
-        this.showModal("XÁC NHẬN XÓA HỒ SƠ", content);
+        this.showModal(
+            "XÁC NHẬN XÓA HỒ SƠ",
+            content
+        );
 
-        document.getElementById("btn-confirm-delete")
-            .addEventListener("click", async () => {
+        document.getElementById(
+            "btn-confirm-delete"
+        ).addEventListener(
+            "click",
+            async () => {
 
                 try {
 
@@ -719,6 +1104,7 @@ const Tower = {
                         this.currentSave &&
                         this.currentSave.id === slotId
                     ) {
+
                         this.currentSave = null;
                     }
 
@@ -728,33 +1114,39 @@ const Tower = {
 
                 } catch (error) {
 
-                    console.error(
-                        "DELETE SAVE ERROR:",
-                        error
-                    );
+                    console.error(error);
 
                     this.showModal(
                         "LỖI",
                         "Không thể xóa hồ sơ. Vui lòng thử lại."
                     );
                 }
-            });
+            }
+        );
 
-        document.getElementById("btn-cancel-delete")
-            .addEventListener("click", () => {
+        document.getElementById(
+            "btn-cancel-delete"
+        ).addEventListener(
+            "click",
+            () => {
+
                 this.showProfile();
-            });
+            }
+        );
     },
 
     escapeHTML(value) {
 
-        return String(value).replace(/[&<>"']/g, char => ({
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;"
-        })[char]);
+        return String(value).replace(
+            /[&<>"']/g,
+            char => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            })[char]
+        );
     },
 
     /* =====================================
@@ -797,32 +1189,53 @@ const Tower = {
             </div>
         `;
 
-        this.showModal("CÀI ĐẶT", content);
+        this.showModal(
+            "CÀI ĐẶT",
+            content
+        );
 
-        const music = document.getElementById("setting-music");
-        const sound = document.getElementById("setting-sound");
+        const music = document.getElementById(
+            "setting-music"
+        );
 
-        music.addEventListener("change", () => {
-            settings.music = music.checked;
-            this.saveSettings(settings);
-        });
+        const sound = document.getElementById(
+            "setting-sound"
+        );
 
-        sound.addEventListener("change", () => {
-            settings.sound = sound.checked;
-            this.saveSettings(settings);
-        });
+        music.addEventListener(
+            "change",
+            () => {
+
+                settings.music = music.checked;
+
+                this.saveSettings(settings);
+            }
+        );
+
+        sound.addEventListener(
+            "change",
+            () => {
+
+                settings.sound = sound.checked;
+
+                this.saveSettings(settings);
+            }
+        );
     },
 
     getSettings() {
 
         try {
+
             return JSON.parse(
                 localStorage.getItem("TOWER_SETTINGS")
             ) || {
                 music: true,
                 sound: true
             };
+
         } catch {
+
             return {
                 music: true,
                 sound: true
@@ -831,6 +1244,7 @@ const Tower = {
     },
 
     saveSettings(settings) {
+
         localStorage.setItem(
             "TOWER_SETTINGS",
             JSON.stringify(settings)
@@ -843,20 +1257,52 @@ const Tower = {
 
     showModal(title, content) {
 
-        document.getElementById("modal-title")
-            .textContent = title;
+        const titleElement = document.getElementById(
+            "modal-title"
+        );
 
-        document.getElementById("modal-content")
-            .innerHTML = content;
+        const contentElement = document.getElementById(
+            "modal-content"
+        );
 
-        document.getElementById("modal-container")
-            .classList.remove("modal-hidden");
+        const container = document.getElementById(
+            "modal-container"
+        );
+
+        if (
+            !titleElement ||
+            !contentElement ||
+            !container
+        ) {
+
+            console.error(
+                "TOWER: MODAL ELEMENT NOT FOUND"
+            );
+
+            return;
+        }
+
+        titleElement.textContent = title;
+
+        contentElement.innerHTML = content;
+
+        container.classList.remove(
+            "modal-hidden"
+        );
     },
 
     closeModal() {
 
-        document.getElementById("modal-container")
-            .classList.add("modal-hidden");
+        const container = document.getElementById(
+            "modal-container"
+        );
+
+        if (container) {
+
+            container.classList.add(
+                "modal-hidden"
+            );
+        }
     },
 
     /* =====================================
@@ -865,37 +1311,75 @@ const Tower = {
 
     bindEvents() {
 
-        document.getElementById("btn-new-game")
-            .addEventListener("click", () => {
-                this.createNewGame();
-            });
+        if (this.isBindingEvents) return;
 
-        document.getElementById("btn-continue")
-            .addEventListener("click", () => {
-                this.continueGame();
-            });
+        this.isBindingEvents = true;
 
-        document.getElementById("btn-profile")
-            .addEventListener("click", () => {
-                this.showProfile();
-            });
+        const bind = (id, callback) => {
 
-        document.getElementById("btn-settings")
-            .addEventListener("click", () => {
-                this.showSettings();
-            });
+            const element = document.getElementById(id);
 
-        document.getElementById("modal-close")
-            .addEventListener("click", () => {
-                this.closeModal();
-            });
+            if (!element) {
 
-        document.getElementById("modal-container")
-            .addEventListener("click", event => {
-                if (event.target.id === "modal-container") {
-                    this.closeModal();
+                console.warn(
+                    "TOWER: MISSING ELEMENT:",
+                    id
+                );
+
+                return;
+            }
+
+            element.addEventListener(
+                "click",
+                callback
+            );
+        };
+
+        bind(
+            "btn-new-game",
+            () => this.createNewGame()
+        );
+
+        bind(
+            "btn-continue",
+            () => this.continueGame()
+        );
+
+        bind(
+            "btn-profile",
+            () => this.showProfile()
+        );
+
+        bind(
+            "btn-settings",
+            () => this.showSettings()
+        );
+
+        bind(
+            "modal-close",
+            () => this.closeModal()
+        );
+
+        const modal = document.getElementById(
+            "modal-container"
+        );
+
+        if (modal) {
+
+            modal.addEventListener(
+                "click",
+                event => {
+
+                    if (
+                        event.target.id ===
+                        "modal-container"
+                    ) {
+
+                        this.closeModal();
+                    }
                 }
-            });
+            );
+        }
     },
 
     /* =====================================
@@ -908,18 +1392,25 @@ const Tower = {
             "btn-continue"
         );
 
+        if (!button) return;
+
         if (!this.db) {
+
             button.disabled = true;
+
             return;
         }
 
         try {
+
             const saves = await this.getAllSaves();
 
             button.disabled = saves.length === 0;
 
         } catch (error) {
+
             console.error(error);
+
             button.disabled = true;
         }
     }
@@ -930,6 +1421,9 @@ const Tower = {
    START GAME
 ========================================= */
 
-document.addEventListener("DOMContentLoaded", () => {
-    Tower.init();
-});
+document.addEventListener(
+    "DOMContentLoaded",
+    () => {
+        Tower.init();
+    }
+);
