@@ -4,10 +4,10 @@
 /* =========================================
    TOWER - VÔ TẬN THÁP
    WORLD SCENE
-   VERSION 0.5.0
+   VERSION 0.5.1
    MOBILE RESPONSIVE
+   STABLE TOUCH MOVEMENT
    PLAYER ANIMATION + DASH
-   PRELOAD COMPATIBLE
 ========================================= */
 
 class WorldScene extends Phaser.Scene {
@@ -19,6 +19,10 @@ class WorldScene extends Phaser.Scene {
         this.moveLeft = false;
         this.moveRight = false;
         this.jumpQueued = false;
+
+        // TOUCH POINTERS
+        this.leftPointers = new Set();
+        this.rightPointers = new Set();
 
         // PLAYER
         this.player = null;
@@ -50,12 +54,13 @@ class WorldScene extends Phaser.Scene {
         this.moveSpeed = 220;
         this.jumpSpeed = 480;
 
-        // RESIZE
-        this.resizeHandler = null;
-
         // INPUT
         this.cursors = null;
         this.keys = null;
+        this.inputReleaseHandler = null;
+
+        // RESIZE
+        this.resizeHandler = null;
     }
 
     /* =====================================
@@ -96,16 +101,35 @@ class WorldScene extends Phaser.Scene {
 
         this.positionUI(width, height);
 
-        this.cursors =
-            this.input.keyboard.createCursorKeys();
+        if (this.input.keyboard) {
 
-        this.keys = this.input.keyboard.addKeys({
-            A: Phaser.Input.Keyboard.KeyCodes.A,
-            D: Phaser.Input.Keyboard.KeyCodes.D,
-            SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE,
-            SHIFT: Phaser.Input.Keyboard.KeyCodes.SHIFT
-        });
+            this.cursors =
+                this.input.keyboard.createCursorKeys();
 
+            this.keys = this.input.keyboard.addKeys({
+                A: Phaser.Input.Keyboard.KeyCodes.A,
+                D: Phaser.Input.Keyboard.KeyCodes.D,
+                SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE,
+                SHIFT: Phaser.Input.Keyboard.KeyCodes.SHIFT
+            });
+        }
+
+        // GLOBAL TOUCH RELEASE
+        this.inputReleaseHandler = (pointer) => {
+            this.releaseTouchPointer(pointer.id);
+        };
+
+        this.input.on(
+            "pointerup",
+            this.inputReleaseHandler
+        );
+
+        this.input.on(
+            "pointerupoutside",
+            this.inputReleaseHandler
+        );
+
+        // RESIZE
         this.resizeHandler = this.handleResize.bind(this);
 
         this.scale.on(
@@ -113,14 +137,26 @@ class WorldScene extends Phaser.Scene {
             this.resizeHandler
         );
 
+        // CLEANUP
         this.events.once("shutdown", () => {
 
-            if (this.resizeHandler) {
-                this.scale.off(
-                    "resize",
-                    this.resizeHandler
-                );
-            }
+            this.scale.off(
+                "resize",
+                this.resizeHandler
+            );
+
+            this.input.off(
+                "pointerup",
+                this.inputReleaseHandler
+            );
+
+            this.input.off(
+                "pointerupoutside",
+                this.inputReleaseHandler
+            );
+
+            this.leftPointers.clear();
+            this.rightPointers.clear();
 
             this.moveLeft = false;
             this.moveRight = false;
@@ -130,7 +166,7 @@ class WorldScene extends Phaser.Scene {
 
         this.playPlayerAnimation("idle");
 
-        console.log("[TOWER] WORLD READY 0.5.0");
+        console.log("[TOWER] WORLD READY 0.5.1");
     }
 
     /* =====================================
@@ -505,21 +541,25 @@ class WorldScene extends Phaser.Scene {
 
         this.leftControl = this.createTouchButton(
             "◀",
-            () => {
-                this.moveLeft = true;
+            (pointer) => {
+                this.leftPointers.add(pointer.id);
+                this.refreshMovementInput();
             },
-            () => {
-                this.moveLeft = false;
+            (pointer) => {
+                this.leftPointers.delete(pointer.id);
+                this.refreshMovementInput();
             }
         );
 
         this.rightControl = this.createTouchButton(
             "▶",
-            () => {
-                this.moveRight = true;
+            (pointer) => {
+                this.rightPointers.add(pointer.id);
+                this.refreshMovementInput();
             },
-            () => {
-                this.moveRight = false;
+            (pointer) => {
+                this.rightPointers.delete(pointer.id);
+                this.refreshMovementInput();
             }
         );
 
@@ -573,30 +613,72 @@ class WorldScene extends Phaser.Scene {
         .setScrollFactor(0)
         .setDepth(301);
 
-        button.on("pointerdown", () => {
+        const activePointers = new Set();
+
+        button.on("pointerdown", (pointer) => {
 
             if (this.windowLayer) return;
 
+            if (activePointers.has(pointer.id)) return;
+
+            activePointers.add(pointer.id);
+
             button.setFillStyle(0x806b45);
 
-            onDown();
+            onDown(pointer);
         });
 
-        const release = () => {
+        const release = (pointer) => {
 
-            button.setFillStyle(0x292638);
+            if (!activePointers.has(pointer.id)) return;
 
-            onUp();
+            activePointers.delete(pointer.id);
+
+            if (activePointers.size === 0) {
+                button.setFillStyle(0x292638);
+            }
+
+            onUp(pointer);
         };
 
         button.on("pointerup", release);
-        button.on("pointerout", release);
         button.on("pointerupoutside", release);
 
         return {
             button,
-            text
+            text,
+            activePointers
         };
+    }
+
+    releaseTouchPointer(pointerId) {
+
+        this.touchButtons.forEach((control) => {
+
+            if (!control?.activePointers?.has(pointerId)) {
+                return;
+            }
+
+            control.activePointers.delete(pointerId);
+
+            if (control.activePointers.size === 0) {
+                control.button.setFillStyle(0x292638);
+            }
+        });
+
+        this.leftPointers.delete(pointerId);
+        this.rightPointers.delete(pointerId);
+
+        this.refreshMovementInput();
+    }
+
+    refreshMovementInput() {
+
+        this.moveLeft =
+            this.leftPointers.size > 0;
+
+        this.moveRight =
+            this.rightPointers.size > 0;
     }
 
     /* =====================================
@@ -921,59 +1003,46 @@ class WorldScene extends Phaser.Scene {
             this.windowLayer = null;
         }
 
+        this.leftPointers.clear();
+        this.rightPointers.clear();
+
         this.moveLeft = false;
         this.moveRight = false;
         this.jumpQueued = false;
+        this.isDashing = false;
+
+        this.touchButtons.forEach((control) => {
+
+            if (!control) return;
+
+            control.activePointers.clear();
+
+            control.button.setFillStyle(0x292638);
+        });
 
         if (this.player?.body) {
             this.player.body.setVelocityX(0);
         }
-
-        this.isDashing = false;
     }
 
     /* =====================================
-       ANIMATION KEY RESOLVER
+       ANIMATION KEY
     ===================================== */
 
     getAnimationKey(state) {
 
-        const candidates = {
-
-            idle: [
-                "A_idle",
-                "A_group_1"
-            ],
-
-            walk: [
-                "A_run",
-                "A_group_2"
-            ],
-
-            jump: [
-                "A_jump",
-                "A_group_3"
-            ],
-
-            fall: [
-                "A_jump",
-                "A_group_3"
-            ],
-
-            dash: [
-                "A_dash",
-                "A_group_4"
-            ]
-
+        const animationMap = {
+            idle: "A_idle",
+            walk: "A_run",
+            jump: "A_jump",
+            fall: "A_jump",
+            dash: "A_dash"
         };
 
-        const keys = candidates[state] || [];
+        const key = animationMap[state];
 
-        for (const key of keys) {
-
-            if (this.anims.exists(key)) {
-                return key;
-            }
+        if (key && this.anims.exists(key)) {
+            return key;
         }
 
         return null;
@@ -1140,6 +1209,25 @@ class WorldScene extends Phaser.Scene {
             return;
         }
 
+        // KEYBOARD INPUT
+        const left =
+            this.moveLeft ||
+            !!this.cursors?.left?.isDown ||
+            !!this.keys?.A?.isDown;
+
+        const right =
+            this.moveRight ||
+            !!this.cursors?.right?.isDown ||
+            !!this.keys?.D?.isDown;
+
+        // KEYBOARD DASH
+        if (
+            this.keys?.SHIFT &&
+            Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)
+        ) {
+            this.requestDash();
+        }
+
         // END DASH
         if (
             this.isDashing &&
@@ -1149,27 +1237,6 @@ class WorldScene extends Phaser.Scene {
             this.isDashing = false;
 
             body.setVelocityX(0);
-        }
-
-        // INPUT
-        const left =
-            this.moveLeft ||
-            this.cursors.left.isDown ||
-            this.keys.A.isDown;
-
-        const right =
-            this.moveRight ||
-            this.cursors.right.isDown ||
-            this.keys.D.isDown;
-
-        // KEYBOARD DASH
-        const keyboardDash =
-            Phaser.Input.Keyboard.JustDown(
-                this.keys.SHIFT
-            );
-
-        if (keyboardDash) {
-            this.requestDash();
         }
 
         // MOVEMENT
@@ -1194,12 +1261,10 @@ class WorldScene extends Phaser.Scene {
 
         // KEYBOARD JUMP
         const keyboardJump =
-            Phaser.Input.Keyboard.JustDown(
-                this.cursors.up
-            ) ||
-            Phaser.Input.Keyboard.JustDown(
-                this.keys.SPACE
-            );
+            !!this.cursors?.up?.isDown &&
+            Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
+            !!this.keys?.SPACE &&
+            Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
 
         // JUMP
         if (
