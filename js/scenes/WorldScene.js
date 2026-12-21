@@ -1,10 +1,12 @@
 
+
 "use strict";
 
 /* =========================================
    TOWER - VÔ TẬN THÁP
    WORLD SCENE
-   VERSION 0.2.0
+   VERSION 0.3.0
+   MOBILE RESPONSIVE
 ========================================= */
 
 class WorldScene extends Phaser.Scene {
@@ -21,11 +23,10 @@ class WorldScene extends Phaser.Scene {
         this.hpGraphics = null;
         this.energyGraphics = null;
         this.windowLayer = null;
-    }
 
-    /* =====================================
-       CREATE
-    ===================================== */
+        this.menuButtons = [];
+        this.touchButtons = [];
+    }
 
     create() {
 
@@ -35,17 +36,12 @@ class WorldScene extends Phaser.Scene {
         const save = Tower.currentSave;
         const playerData = save.player;
 
-        // BACKGROUND
         this.cameras.main.setBackgroundColor("#080914");
 
         this.createBackground(width, height);
 
-        // WORLD
-        this.physics.world.setBounds(
-            0, 0, width, height
-        );
+        this.physics.world.setBounds(0, 0, width, height);
 
-        // FLOOR
         this.floor = this.add.rectangle(
             width / 2,
             height - 35,
@@ -56,7 +52,6 @@ class WorldScene extends Phaser.Scene {
 
         this.physics.add.existing(this.floor, true);
 
-        // PLAYER A - PLACEHOLDER
         this.player = this.add.rectangle(
             150,
             height - 110,
@@ -74,7 +69,6 @@ class WorldScene extends Phaser.Scene {
             this.floor
         );
 
-        // PLAYER NAME
         this.nameText = this.add.text(
             150,
             height - 160,
@@ -88,7 +82,6 @@ class WorldScene extends Phaser.Scene {
             }
         ).setOrigin(0.5);
 
-        // KEYBOARD
         this.cursors = this.input.keyboard.createCursorKeys();
 
         this.keys = this.input.keyboard.addKeys({
@@ -97,12 +90,16 @@ class WorldScene extends Phaser.Scene {
             SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE
         });
 
-        // UI
         this.createHUD();
         this.createTouchControls();
         this.createMenuButtons();
 
-        console.log("TOWER: WORLD READY");
+        this.positionUI(width, height);
+
+        // Tự bố trí lại khi xoay điện thoại
+        this.scale.on("resize", this.handleResize, this);
+
+        console.log("TOWER: WORLD READY 0.3.0");
     }
 
     /* =====================================
@@ -113,7 +110,6 @@ class WorldScene extends Phaser.Scene {
 
         const graphics = this.add.graphics();
 
-        // Stars
         graphics.fillStyle(0xc5a66a, 0.35);
 
         for (let i = 0; i < 45; i++) {
@@ -124,7 +120,6 @@ class WorldScene extends Phaser.Scene {
             graphics.fillRect(x, y, 2, 2);
         }
 
-        // Distant mountains
         graphics.fillStyle(0x171a2b, 1);
 
         graphics.fillTriangle(
@@ -139,7 +134,6 @@ class WorldScene extends Phaser.Scene {
             width, height - 70
         );
 
-        // Ground decoration
         graphics.fillStyle(0x393044, 1);
 
         graphics.fillRect(
@@ -150,6 +144,8 @@ class WorldScene extends Phaser.Scene {
         );
 
         graphics.setDepth(-10);
+
+        this.backgroundGraphics = graphics;
     }
 
     /* =====================================
@@ -158,27 +154,19 @@ class WorldScene extends Phaser.Scene {
 
     createHUD() {
 
-        const width = this.scale.width;
         const save = Tower.currentSave;
         const player = save.player;
 
-        // TOP PANEL
-        this.add.rectangle(
-            125,
-            39,
-            230,
-            68,
-            0x111426,
-            0.95
+        this.hudPanel = this.add.rectangle(
+            125, 39, 230, 68,
+            0x111426, 0.95
         )
         .setStrokeStyle(2, 0xc5a66a)
         .setScrollFactor(0)
         .setDepth(100);
 
-        // NAME
-        this.add.text(
-            20,
-            12,
+        this.hudName = this.add.text(
+            20, 12,
             player.displayName || "A",
             {
                 fontFamily: "monospace",
@@ -190,10 +178,8 @@ class WorldScene extends Phaser.Scene {
         .setScrollFactor(0)
         .setDepth(101);
 
-        // LEVEL
-        this.add.text(
-            175,
-            13,
+        this.hudLevel = this.add.text(
+            175, 13,
             "LV." + (player.level || 1),
             {
                 fontFamily: "monospace",
@@ -204,11 +190,8 @@ class WorldScene extends Phaser.Scene {
         .setScrollFactor(0)
         .setDepth(101);
 
-        // HP LABEL
-        this.add.text(
-            20,
-            34,
-            "HP",
+        this.hudHPLabel = this.add.text(
+            20, 34, "HP",
             {
                 fontFamily: "monospace",
                 fontSize: "10px",
@@ -218,11 +201,8 @@ class WorldScene extends Phaser.Scene {
         .setScrollFactor(0)
         .setDepth(101);
 
-        // ENERGY LABEL
-        this.add.text(
-            20,
-            55,
-            "MP",
+        this.hudMPLabel = this.add.text(
+            20, 55, "MP",
             {
                 fontFamily: "monospace",
                 fontSize: "10px",
@@ -240,20 +220,15 @@ class WorldScene extends Phaser.Scene {
             .setScrollFactor(0)
             .setDepth(101);
 
-        // FLOOR LABEL
         this.floorText = this.add.text(
-            width - 18,
-            15,
+            0, 15,
             "TẦNG " + (save.progress.currentFloor || 1),
             {
                 fontFamily: "monospace",
                 fontSize: "13px",
                 color: "#f0d69a",
                 backgroundColor: "#171b2a",
-                padding: {
-                    x: 9,
-                    y: 7
-                }
+                padding: { x: 9, y: 7 }
             }
         )
         .setOrigin(1, 0)
@@ -269,9 +244,9 @@ class WorldScene extends Phaser.Scene {
         graphics.fillRect(x, y, width, height);
 
         graphics.fillStyle(color, 1);
+
         graphics.fillRect(
-            x,
-            y,
+            x, y,
             width * Phaser.Math.Clamp(value, 0, 1),
             height
         );
@@ -296,8 +271,7 @@ class WorldScene extends Phaser.Scene {
 
         this.drawBar(
             this.hpGraphics,
-            48, 36,
-            185, 9,
+            48, 36, 165, 9,
             hp / Math.max(1, maxHp),
             0xb83245
         );
@@ -306,8 +280,7 @@ class WorldScene extends Phaser.Scene {
 
         this.drawBar(
             this.energyGraphics,
-            48, 57,
-            185, 9,
+            48, 57, 165, 9,
             energy / Math.max(1, maxEnergy),
             0x318fc7
         );
@@ -319,8 +292,6 @@ class WorldScene extends Phaser.Scene {
 
     createMenuButtons() {
 
-        const width = this.scale.width;
-
         const buttons = [
             ["NV", "NHÂN VẬT", "character"],
             ["TB", "TRANG BỊ", "equipment"],
@@ -328,40 +299,37 @@ class WorldScene extends Phaser.Scene {
             ["KN", "KỸ NĂNG", "skills"]
         ];
 
-        buttons.forEach((item, index) => {
-
-            const y = 115 + index * 48;
+        buttons.forEach((item) => {
 
             const button = this.add.rectangle(
-                width - 48,
-                y,
-                76,
-                38,
-                0x171b2a,
-                0.95
+                0, 0, 76, 42,
+                0x171b2a, 0.98
             )
-            .setStrokeStyle(1, 0xc5a66a)
+            .setStrokeStyle(2, 0xc5a66a)
             .setInteractive()
             .setScrollFactor(0)
-            .setDepth(200);
+            .setDepth(500);
 
             const label = this.add.text(
-                width - 48,
-                y,
+                0, 0,
                 item[0],
                 {
                     fontFamily: "monospace",
-                    fontSize: "13px",
+                    fontSize: "15px",
                     color: "#f0d69a",
                     fontStyle: "bold"
                 }
             )
             .setOrigin(0.5)
             .setScrollFactor(0)
-            .setDepth(201);
+            .setDepth(501);
 
             button.on("pointerdown", () => {
+
+                if (this.windowLayer) return;
+
                 button.setFillStyle(0x806b45);
+
                 this.openWindow(item[1], item[2]);
             });
 
@@ -372,7 +340,168 @@ class WorldScene extends Phaser.Scene {
             button.on("pointerout", () => {
                 button.setFillStyle(0x171b2a);
             });
+
+            this.menuButtons.push({
+                button,
+                label
+            });
         });
+    }
+
+    /* =====================================
+       TOUCH CONTROLS
+    ===================================== */
+
+    createTouchControls() {
+
+        this.leftControl = this.createTouchButton(
+            "◀",
+            () => this.moveLeft = true,
+            () => this.moveLeft = false
+        );
+
+        this.rightControl = this.createTouchButton(
+            "▶",
+            () => this.moveRight = true,
+            () => this.moveRight = false
+        );
+
+        this.jumpControl = this.createTouchButton(
+            "▲",
+            () => this.jumpQueued = true,
+            () => {}
+        );
+
+        this.touchButtons = [
+            this.leftControl,
+            this.rightControl,
+            this.jumpControl
+        ];
+    }
+
+    createTouchButton(label, onDown, onUp) {
+
+        const button = this.add.rectangle(
+            0, 0, 65, 65,
+            0x292638, 0.9
+        );
+
+        button
+            .setStrokeStyle(2, 0xc5a66a)
+            .setInteractive()
+            .setScrollFactor(0)
+            .setDepth(300);
+
+        const text = this.add.text(
+            0, 0, label,
+            {
+                fontFamily: "monospace",
+                fontSize: "27px",
+                color: "#f0d69a"
+            }
+        )
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(301);
+
+        button.on("pointerdown", () => {
+
+            if (this.windowLayer) return;
+
+            button.setFillStyle(0x806b45);
+            onDown();
+        });
+
+        const release = () => {
+            button.setFillStyle(0x292638);
+            onUp();
+        };
+
+        button.on("pointerup", release);
+        button.on("pointerout", release);
+
+        return { button, text };
+    }
+
+    /* =====================================
+       RESPONSIVE LAYOUT
+    ===================================== */
+
+    positionUI(width, height) {
+
+        // HUD
+        this.hudPanel.setPosition(125, 39);
+
+        this.hudName.setPosition(20, 12);
+        this.hudLevel.setPosition(175, 13);
+        this.hudHPLabel.setPosition(20, 34);
+        this.hudMPLabel.setPosition(20, 55);
+
+        // Floor label
+        this.floorText.setPosition(width - 15, 12);
+
+        // Menu buttons on the right
+        const menuX = width - 48;
+
+        let menuStartY;
+
+        if (height < 450) {
+            menuStartY = 100;
+        } else {
+            menuStartY = 125;
+        }
+
+        this.menuButtons.forEach((item, index) => {
+
+            const y = menuStartY + index * 47;
+
+            item.button.setPosition(menuX, y);
+            item.label.setPosition(menuX, y);
+        });
+
+        // Movement buttons at bottom left
+        const controlY = height - 58;
+
+        this.leftControl.button.setPosition(48, controlY);
+        this.leftControl.text.setPosition(48, controlY);
+
+        this.rightControl.button.setPosition(125, controlY);
+        this.rightControl.text.setPosition(125, controlY);
+
+        // Jump button at bottom right
+        this.jumpControl.button.setPosition(
+            width - 55,
+            controlY
+        );
+
+        this.jumpControl.text.setPosition(
+            width - 55,
+            controlY
+        );
+    }
+
+    handleResize(gameSize) {
+
+        const width = gameSize.width;
+        const height = gameSize.height;
+
+        this.physics.world.setBounds(
+            0, 0, width, height
+        );
+
+        this.floor.setPosition(
+            width / 2,
+            height - 35
+        );
+
+        this.floor.setSize(width, 70);
+        this.floor.body.updateFromGameObject();
+
+        this.positionUI(width, height);
+
+        if (this.windowLayer) {
+            this.closeWindow();
+        }
     }
 
     /* =====================================
@@ -393,7 +522,6 @@ class WorldScene extends Phaser.Scene {
 
         this.windowLayer = layer;
 
-        // DARK OVERLAY
         const overlay = this.add.rectangle(
             width / 2,
             height / 2,
@@ -403,11 +531,12 @@ class WorldScene extends Phaser.Scene {
             0.78
         );
 
+        overlay.setInteractive();
+
         layer.add(overlay);
 
-        // PANEL
         const panelWidth = Math.min(width - 36, 380);
-        const panelHeight = Math.min(height - 100, 410);
+        const panelHeight = Math.min(height - 70, 410);
 
         const panelX = width / 2;
         const panelY = height / 2;
@@ -425,7 +554,6 @@ class WorldScene extends Phaser.Scene {
 
         layer.add(panel);
 
-        // TITLE
         const heading = this.add.text(
             panelX,
             panelY - panelHeight / 2 + 25,
@@ -440,7 +568,6 @@ class WorldScene extends Phaser.Scene {
 
         layer.add(heading);
 
-        // CLOSE BUTTON
         const close = this.add.text(
             panelX + panelWidth / 2 - 17,
             panelY - panelHeight / 2 + 15,
@@ -460,7 +587,6 @@ class WorldScene extends Phaser.Scene {
 
         layer.add(close);
 
-        // CONTENT
         const content = this.getWindowContent(type);
 
         const body = this.add.text(
@@ -582,85 +708,9 @@ class WorldScene extends Phaser.Scene {
             this.windowLayer.destroy(true);
             this.windowLayer = null;
         }
-    }
 
-    /* =====================================
-       TOUCH CONTROLS
-    ===================================== */
-
-    createTouchControls() {
-
-        const height = this.scale.height;
-
-        this.createTouchButton(
-            65,
-            height - 75,
-            "◀",
-            () => this.moveLeft = true,
-            () => this.moveLeft = false
-        );
-
-        this.createTouchButton(
-            155,
-            height - 75,
-            "▶",
-            () => this.moveRight = true,
-            () => this.moveRight = false
-        );
-
-        this.createTouchButton(
-            this.scale.width - 75,
-            height - 75,
-            "▲",
-            () => this.jumpQueued = true,
-            () => {}
-        );
-    }
-
-    createTouchButton(x, y, label, onDown, onUp) {
-
-        const button = this.add.rectangle(
-            x,
-            y,
-            65,
-            65,
-            0x292638,
-            0.9
-        );
-
-        button.setStrokeStyle(2, 0xc5a66a);
-        button.setInteractive();
-        button.setScrollFactor(0);
-        button.setDepth(300);
-
-        const text = this.add.text(
-            x,
-            y,
-            label,
-            {
-                fontFamily: "monospace",
-                fontSize: "27px",
-                color: "#f0d69a"
-            }
-        )
-        .setOrigin(0.5)
-        .setScrollFactor(0)
-        .setDepth(301);
-
-        button.on("pointerdown", () => {
-            button.setFillStyle(0x806b45);
-            onDown();
-        });
-
-        const release = () => {
-            button.setFillStyle(0x292638);
-            onUp();
-        };
-
-        button.on("pointerup", release);
-        button.on("pointerout", release);
-
-        return { button, text };
+        this.moveLeft = false;
+        this.moveRight = false;
     }
 
     /* =====================================
@@ -672,6 +722,13 @@ class WorldScene extends Phaser.Scene {
         if (!this.player || !this.player.body) return;
 
         const body = this.player.body;
+
+        if (this.windowLayer) {
+            body.setVelocityX(0);
+            this.moveLeft = false;
+            this.moveRight = false;
+            return;
+        }
 
         const speed = 220;
 
@@ -706,13 +763,11 @@ class WorldScene extends Phaser.Scene {
 
         this.jumpQueued = false;
 
-        // UPDATE NAME
         this.nameText.setPosition(
             this.player.x,
             this.player.y - 48
         );
 
-        // UPDATE HUD
         this.updateHUD();
     }
 }
