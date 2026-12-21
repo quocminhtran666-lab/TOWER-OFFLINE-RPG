@@ -20,7 +20,10 @@ const TowerEngine = {
 
         backgroundColor: "#080d19",
 
-        // SCALE
+        /* =================================
+           SCALE
+        ================================= */
+
         scale: {
 
             mode: Phaser.Scale.RESIZE,
@@ -32,7 +35,10 @@ const TowerEngine = {
             height: 540
         },
 
-        // RENDER
+        /* =================================
+           RENDER
+        ================================= */
+
         pixelArt: true,
 
         roundPixels: true,
@@ -48,7 +54,10 @@ const TowerEngine = {
             powerPreference: "high-performance"
         },
 
-        // PHYSICS
+        /* =================================
+           PHYSICS
+        ================================= */
+
         physics: {
 
             default: "arcade",
@@ -67,7 +76,10 @@ const TowerEngine = {
             }
         },
 
-        // INPUT
+        /* =================================
+           INPUT
+        ================================= */
+
         input: {
 
             activePointers: 5,
@@ -75,14 +87,24 @@ const TowerEngine = {
             smoothFactor: 0
         },
 
-        // AUDIO
+        /* =================================
+           AUDIO
+        ================================= */
+
         audio: {
 
             disableWebAudio: false
         },
 
-        // SCENES
-        scene: []
+        /* =================================
+           SCENES
+        ================================= */
+
+        scene: [
+            BootScene,
+            PreloadScene,
+            WorldScene
+        ]
     },
 
     /* =====================================
@@ -91,23 +113,10 @@ const TowerEngine = {
 
     init() {
 
-        this.destroy();
-
         if (typeof Phaser === "undefined") {
 
             throw new Error(
-                "[TOWER] Phaser library not found."
-            );
-        }
-
-        const container = document.getElementById(
-            "game-container"
-        );
-
-        if (!container) {
-
-            throw new Error(
-                "[TOWER] Game container not found."
+                "TOWER: Phaser is not loaded."
             );
         }
 
@@ -118,27 +127,36 @@ const TowerEngine = {
         ) {
 
             throw new Error(
-                "[TOWER] Game scenes are missing."
+                "TOWER: Required scenes are missing."
             );
         }
 
-        // REGISTER SCENES
-        const config = {
-            ...this.config,
+        const container = document.getElementById(
+            "game-container"
+        );
 
-            scene: [
-                BootScene,
-                PreloadScene,
-                WorldScene
-            ]
-        };
+        if (!container) {
 
+            throw new Error(
+                "TOWER: Game container not found."
+            );
+        }
+
+        // HỦY GAME CŨ NẾU CÓ
+        this.destroy();
+
+        // LÀM SẠCH KHU VỰC GAME
+        container.innerHTML = "";
+
+        // KHỞI TẠO GAME
         try {
 
-            this.game = new Phaser.Game(config);
+            this.game = new Phaser.Game(
+                this.config
+            );
 
             console.log(
-                "[TOWER] ENGINE STARTED - VERSION 0.4.3"
+                "TOWER ENGINE STARTED - VERSION 0.4.3"
             );
 
             return this.game;
@@ -148,7 +166,7 @@ const TowerEngine = {
             this.game = null;
 
             console.error(
-                "[TOWER] ENGINE INITIALIZATION FAILED:",
+                "TOWER ENGINE INITIALIZATION ERROR:",
                 error
             );
 
@@ -164,10 +182,21 @@ const TowerEngine = {
 
         if (this.game) {
 
-            this.game.destroy(true);
+            try {
 
-            this.game = null;
+                this.game.destroy(true);
+
+            } catch (error) {
+
+                console.error(
+                    "TOWER ENGINE DESTROY ERROR:",
+                    error
+                );
+
+            } finally {
+
+                this.game = null;
+            }
         }
     }
-
 };
