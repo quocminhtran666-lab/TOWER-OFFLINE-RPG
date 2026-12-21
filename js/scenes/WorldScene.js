@@ -1,11 +1,10 @@
 
-
 "use strict";
 
 /* =========================================
    TOWER - VÔ TẬN THÁP
    WORLD SCENE
-   VERSION 0.3.0
+   VERSION 0.3.1
    MOBILE RESPONSIVE
 ========================================= */
 
@@ -52,16 +51,19 @@ class WorldScene extends Phaser.Scene {
 
         this.physics.add.existing(this.floor, true);
 
-        this.player = this.add.rectangle(
+        // PLAYER A - PIXEL ART
+        this.player = this.add.image(
             150,
             height - 110,
-            38,
-            64,
-            0xd4af62
+            "player_idle"
         );
+
+        this.player.setDisplaySize(52, 65);
 
         this.physics.add.existing(this.player);
 
+        this.player.body.setSize(38, 58);
+        this.player.body.setOffset(7, 7);
         this.player.body.setCollideWorldBounds(true);
 
         this.physics.add.collider(
@@ -96,15 +98,10 @@ class WorldScene extends Phaser.Scene {
 
         this.positionUI(width, height);
 
-        // Tự bố trí lại khi xoay điện thoại
         this.scale.on("resize", this.handleResize, this);
 
-        console.log("TOWER: WORLD READY 0.3.0");
+        console.log("TOWER: WORLD READY 0.3.1");
     }
-
-    /* =====================================
-       BACKGROUND
-    ===================================== */
 
     createBackground(width, height) {
 
@@ -113,10 +110,8 @@ class WorldScene extends Phaser.Scene {
         graphics.fillStyle(0xc5a66a, 0.35);
 
         for (let i = 0; i < 45; i++) {
-
             const x = Phaser.Math.Between(0, width);
             const y = Phaser.Math.Between(70, height - 100);
-
             graphics.fillRect(x, y, 2, 2);
         }
 
@@ -136,21 +131,12 @@ class WorldScene extends Phaser.Scene {
 
         graphics.fillStyle(0x393044, 1);
 
-        graphics.fillRect(
-            0,
-            height - 70,
-            width,
-            4
-        );
+        graphics.fillRect(0, height - 70, width, 4);
 
         graphics.setDepth(-10);
 
         this.backgroundGraphics = graphics;
     }
-
-    /* =====================================
-       HUD
-    ===================================== */
 
     createHUD() {
 
@@ -286,10 +272,6 @@ class WorldScene extends Phaser.Scene {
         );
     }
 
-    /* =====================================
-       MENU BUTTONS
-    ===================================== */
-
     createMenuButtons() {
 
         const buttons = [
@@ -341,16 +323,9 @@ class WorldScene extends Phaser.Scene {
                 button.setFillStyle(0x171b2a);
             });
 
-            this.menuButtons.push({
-                button,
-                label
-            });
+            this.menuButtons.push({ button, label });
         });
     }
-
-    /* =====================================
-       TOUCH CONTROLS
-    ===================================== */
 
     createTouchControls() {
 
@@ -423,13 +398,8 @@ class WorldScene extends Phaser.Scene {
         return { button, text };
     }
 
-    /* =====================================
-       RESPONSIVE LAYOUT
-    ===================================== */
-
     positionUI(width, height) {
 
-        // HUD
         this.hudPanel.setPosition(125, 39);
 
         this.hudName.setPosition(20, 12);
@@ -437,19 +407,11 @@ class WorldScene extends Phaser.Scene {
         this.hudHPLabel.setPosition(20, 34);
         this.hudMPLabel.setPosition(20, 55);
 
-        // Floor label
         this.floorText.setPosition(width - 15, 12);
 
-        // Menu buttons on the right
         const menuX = width - 48;
 
-        let menuStartY;
-
-        if (height < 450) {
-            menuStartY = 100;
-        } else {
-            menuStartY = 125;
-        }
+        const menuStartY = height < 450 ? 100 : 125;
 
         this.menuButtons.forEach((item, index) => {
 
@@ -459,7 +421,6 @@ class WorldScene extends Phaser.Scene {
             item.label.setPosition(menuX, y);
         });
 
-        // Movement buttons at bottom left
         const controlY = height - 58;
 
         this.leftControl.button.setPosition(48, controlY);
@@ -468,7 +429,6 @@ class WorldScene extends Phaser.Scene {
         this.rightControl.button.setPosition(125, controlY);
         this.rightControl.text.setPosition(125, controlY);
 
-        // Jump button at bottom right
         this.jumpControl.button.setPosition(
             width - 55,
             controlY
@@ -485,14 +445,9 @@ class WorldScene extends Phaser.Scene {
         const width = gameSize.width;
         const height = gameSize.height;
 
-        this.physics.world.setBounds(
-            0, 0, width, height
-        );
+        this.physics.world.setBounds(0, 0, width, height);
 
-        this.floor.setPosition(
-            width / 2,
-            height - 35
-        );
+        this.floor.setPosition(width / 2, height - 35);
 
         this.floor.setSize(width, 70);
         this.floor.body.updateFromGameObject();
@@ -503,10 +458,6 @@ class WorldScene extends Phaser.Scene {
             this.closeWindow();
         }
     }
-
-    /* =====================================
-       GAME WINDOWS
-    ===================================== */
 
     openWindow(title, type) {
 
@@ -532,7 +483,6 @@ class WorldScene extends Phaser.Scene {
         );
 
         overlay.setInteractive();
-
         layer.add(overlay);
 
         const panelWidth = Math.min(width - 36, 380);
@@ -551,7 +501,6 @@ class WorldScene extends Phaser.Scene {
         );
 
         panel.setStrokeStyle(2, 0xc5a66a);
-
         layer.add(panel);
 
         const heading = this.add.text(
@@ -598,9 +547,7 @@ class WorldScene extends Phaser.Scene {
                 fontSize: "12px",
                 color: "#e8e5dc",
                 lineSpacing: 9,
-                wordWrap: {
-                    width: panelWidth - 40
-                }
+                wordWrap: { width: panelWidth - 40 }
             }
         );
 
@@ -712,10 +659,6 @@ class WorldScene extends Phaser.Scene {
         this.moveLeft = false;
         this.moveRight = false;
     }
-
-    /* =====================================
-       UPDATE
-    ===================================== */
 
     update() {
 
