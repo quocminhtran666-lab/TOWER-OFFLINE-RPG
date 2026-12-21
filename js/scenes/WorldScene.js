@@ -4,9 +4,10 @@
 /* =========================================
    TOWER - VÔ TẬN THÁP
    WORLD SCENE
-   VERSION 0.4.3
+   VERSION 0.5.0
    MOBILE RESPONSIVE
    PLAYER ANIMATION + DASH
+   PRELOAD COMPATIBLE
 ========================================= */
 
 class WorldScene extends Phaser.Scene {
@@ -51,6 +52,10 @@ class WorldScene extends Phaser.Scene {
 
         // RESIZE
         this.resizeHandler = null;
+
+        // INPUT
+        this.cursors = null;
+        this.keys = null;
     }
 
     /* =====================================
@@ -80,6 +85,11 @@ class WorldScene extends Phaser.Scene {
         this.createFloor(width, height);
         this.createPlayer(height);
 
+        if (!this.player) {
+            console.error("[TOWER] PLAYER CREATION FAILED.");
+            return;
+        }
+
         this.createHUD();
         this.createTouchControls();
         this.createMenuButtons();
@@ -104,15 +114,23 @@ class WorldScene extends Phaser.Scene {
         );
 
         this.events.once("shutdown", () => {
-            this.scale.off(
-                "resize",
-                this.resizeHandler
-            );
+
+            if (this.resizeHandler) {
+                this.scale.off(
+                    "resize",
+                    this.resizeHandler
+                );
+            }
+
+            this.moveLeft = false;
+            this.moveRight = false;
+            this.jumpQueued = false;
+            this.isDashing = false;
         });
 
         this.playPlayerAnimation("idle");
 
-        console.log("[TOWER] WORLD READY 0.4.3");
+        console.log("[TOWER] WORLD READY 0.5.0");
     }
 
     /* =====================================
@@ -377,7 +395,11 @@ class WorldScene extends Phaser.Scene {
 
     updateHUD() {
 
-        if (!this.hpGraphics || !this.energyGraphics) {
+        if (
+            !this.hpGraphics ||
+            !this.energyGraphics ||
+            !Tower.currentSave?.player
+        ) {
             return;
         }
 
@@ -569,6 +591,7 @@ class WorldScene extends Phaser.Scene {
 
         button.on("pointerup", release);
         button.on("pointerout", release);
+        button.on("pointerupoutside", release);
 
         return {
             button,
@@ -581,6 +604,8 @@ class WorldScene extends Phaser.Scene {
     ===================================== */
 
     positionUI(width, height) {
+
+        if (!this.hudPanel) return;
 
         this.hudPanel.setPosition(125, 39);
 
@@ -649,7 +674,9 @@ class WorldScene extends Phaser.Scene {
 
             this.floor.setSize(width, 70);
 
-            this.floor.body.updateFromGameObject();
+            if (this.floor.body) {
+                this.floor.body.updateFromGameObject();
+            }
         }
 
         this.positionUI(width, height);
@@ -897,6 +924,59 @@ class WorldScene extends Phaser.Scene {
         this.moveLeft = false;
         this.moveRight = false;
         this.jumpQueued = false;
+
+        if (this.player?.body) {
+            this.player.body.setVelocityX(0);
+        }
+
+        this.isDashing = false;
+    }
+
+    /* =====================================
+       ANIMATION KEY RESOLVER
+    ===================================== */
+
+    getAnimationKey(state) {
+
+        const candidates = {
+
+            idle: [
+                "A_idle",
+                "A_group_1"
+            ],
+
+            walk: [
+                "A_run",
+                "A_group_2"
+            ],
+
+            jump: [
+                "A_jump",
+                "A_group_3"
+            ],
+
+            fall: [
+                "A_jump",
+                "A_group_3"
+            ],
+
+            dash: [
+                "A_dash",
+                "A_group_4"
+            ]
+
+        };
+
+        const keys = candidates[state] || [];
+
+        for (const key of keys) {
+
+            if (this.anims.exists(key)) {
+                return key;
+            }
+        }
+
+        return null;
     }
 
     /* =====================================
@@ -907,35 +987,22 @@ class WorldScene extends Phaser.Scene {
 
         if (!this.player) return;
 
-        const animationMap = {
-            idle: "A_idle",
-            walk: "A_run",
-            jump: "A_jump",
-            fall: "A_jump",
-            dash: "A_dash"
-        };
+        const animation = this.getAnimationKey(state);
 
-        const animation = animationMap[state];
+        if (animation) {
 
-        if (
-            animation &&
-            this.anims.exists(animation)
-        ) {
+            const current =
+                this.player.anims.currentAnim?.key;
 
-            if (
-                this.player.anims.currentAnim &&
-                this.player.anims.currentAnim.key === animation
-            ) {
-                this.playerState = state;
-                return;
+            if (current !== animation) {
+                this.player.play(animation, true);
             }
-
-            this.player.play(animation, true);
 
         } else if (
             this.textures.exists("player_idle")
         ) {
 
+            this.player.anims.stop();
             this.player.setTexture("player_idle");
         }
 
@@ -950,6 +1017,7 @@ class WorldScene extends Phaser.Scene {
 
         if (
             !this.player ||
+            !this.player.body ||
             this.windowLayer ||
             this.isDashing
         ) {
@@ -1037,10 +1105,12 @@ class WorldScene extends Phaser.Scene {
             this.playPlayerAnimation(state);
         }
 
-        this.nameText.setPosition(
-            this.player.x,
-            this.player.y - 48
-        );
+        if (this.nameText) {
+            this.nameText.setPosition(
+                this.player.x,
+                this.player.y - 48
+            );
+        }
     }
 
     /* =====================================
@@ -1091,6 +1161,16 @@ class WorldScene extends Phaser.Scene {
             this.moveRight ||
             this.cursors.right.isDown ||
             this.keys.D.isDown;
+
+        // KEYBOARD DASH
+        const keyboardDash =
+            Phaser.Input.Keyboard.JustDown(
+                this.keys.SHIFT
+            );
+
+        if (keyboardDash) {
+            this.requestDash();
+        }
 
         // MOVEMENT
         if (this.isDashing) {
