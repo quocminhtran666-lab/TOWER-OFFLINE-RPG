@@ -4,8 +4,8 @@
 /* =========================================
    TOWER - VÔ TẬN THÁP
    PRELOAD SCENE
-   VERSION 0.5.2
-   ANIMATION COMPATIBILITY
+   VERSION 0.5.3
+   DASH ANIMATION LOOP FIX
 ========================================= */
 
 class PreloadScene extends Phaser.Scene {
@@ -94,13 +94,7 @@ class PreloadScene extends Phaser.Scene {
 
     create() {
 
-        const atlasLoaded =
-            this.textures.exists("player_atlas");
-
-        const idleLoaded =
-            this.textures.exists("player_idle");
-
-        if (atlasLoaded) {
+        if (this.textures.exists("player_atlas")) {
 
             const texture =
                 this.textures.get("player_atlas");
@@ -115,16 +109,10 @@ class PreloadScene extends Phaser.Scene {
 
             this.createPlayerAnimations(frameCount);
 
-        } else if (idleLoaded) {
-
-            console.warn(
-                "[TOWER] USING STATIC PLAYER"
-            );
-
         } else {
 
             console.error(
-                "[TOWER] PLAYER ASSETS NOT FOUND"
+                "[TOWER] PLAYER ATLAS NOT FOUND"
             );
         }
 
@@ -178,8 +166,8 @@ class PreloadScene extends Phaser.Scene {
                 alias: "A_dash",
                 start: 18,
                 end: 23,
-                frameRate: 14,
-                repeat: 0
+                frameRate: 20,
+                repeat: -1
             },
             {
                 key: "A_group_5",
@@ -211,34 +199,42 @@ class PreloadScene extends Phaser.Scene {
                 return;
             }
 
-            const frameConfig = {
+            const config = {
                 start: group.start,
                 end: group.end
             };
 
-            // ORIGINAL GROUP
             this.createAnimation(
                 group.key,
-                frameConfig,
+                config,
                 group.frameRate,
                 group.repeat
             );
 
-            // COMPATIBILITY ALIAS
             this.createAnimation(
                 group.alias,
-                frameConfig,
+                config,
                 group.frameRate,
                 group.repeat
             );
         });
 
         console.log(
-            "[TOWER] PLAYER ANIMATIONS CREATED"
+            "[TOWER] ALL PLAYER ANIMATIONS CREATED"
+        );
+
+        console.log(
+            "[TOWER] DASH ANIMATION:",
+            this.anims.exists("A_dash")
         );
     }
 
-    createAnimation(key, frameConfig, frameRate, repeat) {
+    createAnimation(
+        key,
+        frameConfig,
+        frameRate,
+        repeat
+    ) {
 
         if (this.anims.exists(key)) {
             this.anims.remove(key);
