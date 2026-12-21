@@ -4,7 +4,7 @@
 /* =========================================
    TOWER - VÔ TẬN THÁP
    MAIN GAME CONTROLLER
-   VERSION 0.4.1
+   VERSION 0.4.3
    SAFE SAVE SYSTEM
 ========================================= */
 
@@ -21,6 +21,8 @@ const Tower = {
     isStarting: false,
     isInitialized: false,
     isBindingEvents: false,
+    isInGame: false,
+    isSaving: false,
 
     /* =====================================
        INITIALIZATION
@@ -105,7 +107,9 @@ const Tower = {
 
                     database.close();
 
-                    this.db = null;
+                    if (this.db === database) {
+                        this.db = null;
+                    }
                 };
 
                 resolve(database);
@@ -216,17 +220,14 @@ const Tower = {
             ).put(save);
 
             transaction.oncomplete = () => {
-
                 resolve(true);
             };
 
             transaction.onerror = () => {
-
                 reject(transaction.error);
             };
 
             transaction.onabort = () => {
-
                 reject(transaction.error);
             };
         });
@@ -265,12 +266,10 @@ const Tower = {
             };
 
             transaction.onerror = () => {
-
                 reject(transaction.error);
             };
 
             transaction.onabort = () => {
-
                 reject(transaction.error);
             };
         });
@@ -283,7 +282,6 @@ const Tower = {
     createSave(slotId, playerName) {
 
         const name = this.cleanName(playerName);
-
         const now = Date.now();
 
         return {
@@ -293,50 +291,39 @@ const Tower = {
             player: {
 
                 id: "A",
-
                 originalName: "A",
 
                 name: name,
-
                 displayName: name,
 
                 level: 1,
-
                 experience: 0,
 
                 health: 100,
-
                 maxHealth: 100,
 
                 energy: 100,
-
                 maxEnergy: 100
             },
 
             progress: {
 
                 currentFloor: 1,
-
                 highestFloor: 1,
 
                 defeatedBosses: [],
-
                 collectedPowers: []
             },
 
             inventory: [],
-
             skills: [],
 
             settings: {
-
                 music: true,
-
                 sound: true
             },
 
             createdAt: now,
-
             updatedAt: now
         };
     },
@@ -371,7 +358,6 @@ const Tower = {
         save.player = save.player || {};
 
         save.player.id = "A";
-
         save.player.originalName = "A";
 
         save.player.name =
@@ -390,21 +376,17 @@ const Tower = {
             save.player.experience || 0;
 
         save.player.health ??= 100;
-
         save.player.maxHealth ??= 100;
 
         save.player.energy ??= 100;
-
         save.player.maxEnergy ??= 100;
 
         save.progress = save.progress || {};
 
         save.progress.currentFloor ??= 1;
-
         save.progress.highestFloor ??= 1;
 
         save.progress.defeatedBosses ??= [];
-
         save.progress.collectedPowers ??= [];
 
         save.inventory = Array.isArray(save.inventory)
@@ -421,7 +403,6 @@ const Tower = {
         };
 
         save.createdAt ??= Date.now();
-
         save.updatedAt ??= save.createdAt;
 
         return save;
@@ -460,7 +441,6 @@ const Tower = {
                 ) {
 
                     emptySlot = i;
-
                     break;
                 }
             }
@@ -546,6 +526,8 @@ const Tower = {
             "btn-confirm-name"
         );
 
+        if (!input || !confirmButton) return;
+
         input.focus();
 
         const confirm = async () => {
@@ -555,14 +537,12 @@ const Tower = {
             if (!input.value.trim()) {
 
                 input.focus();
-
                 input.style.borderColor = "#ff5555";
 
                 return;
             }
 
             this.isStarting = true;
-
             confirmButton.disabled = true;
 
             try {
@@ -617,7 +597,9 @@ const Tower = {
 
     async continueGame() {
 
-        if (!this.db) return;
+        if (!this.db || this.isStarting) return;
+
+        this.isStarting = true;
 
         try {
 
@@ -655,6 +637,10 @@ const Tower = {
                 "LỖI",
                 "Không thể tải hành trình đã lưu."
             );
+
+        } finally {
+
+            this.isStarting = false;
         }
     },
 
@@ -666,7 +652,6 @@ const Tower = {
 
         document.querySelectorAll(".screen")
             .forEach(screen => {
-
                 screen.classList.remove("active");
             });
 
@@ -685,7 +670,7 @@ const Tower = {
 
     enterGame() {
 
-        if (!this.currentSave) return;
+        if (!this.currentSave || this.isInGame) return;
 
         if (typeof Phaser === "undefined") {
 
@@ -730,19 +715,23 @@ const Tower = {
             this.currentSave
         );
 
-        this.showScreen("game-screen");
+        if (!this.currentSave) {
 
-        container.innerHTML = "";
+            this.showModal(
+                "LỖI HỒ SƠ",
+                "Dữ liệu lưu game không hợp lệ."
+            );
 
-        TowerEngine.config.scene = [
-            BootScene,
-            PreloadScene,
-            WorldScene
-        ];
+            return;
+        }
 
         try {
 
+            this.showScreen("game-screen");
+
             TowerEngine.init();
+
+            this.isInGame = true;
 
             this.createBackButton();
 
@@ -757,6 +746,14 @@ const Tower = {
                 "TOWER START ERROR:",
                 error
             );
+
+            this.isInGame = false;
+
+            try {
+                TowerEngine.destroy();
+            } catch (destroyError) {
+                console.error(destroyError);
+            }
 
             this.showScreen("main-menu");
 
@@ -777,6 +774,8 @@ const Tower = {
             "game-screen"
         );
 
+        if (!gameScreen) return;
+
         const oldButton = document.getElementById(
             "btn-back-menu"
         );
@@ -788,7 +787,6 @@ const Tower = {
         const button = document.createElement("button");
 
         button.id = "btn-back-menu";
-
         button.textContent = "QUAY VỀ MENU";
 
         button.style.cssText = `
@@ -807,6 +805,8 @@ const Tower = {
             "click",
             async () => {
 
+                if (button.disabled) return;
+
                 button.disabled = true;
 
                 try {
@@ -814,6 +814,8 @@ const Tower = {
                     await this.saveCurrentGame();
 
                     TowerEngine.destroy();
+
+                    this.isInGame = false;
 
                     button.remove();
 
@@ -848,16 +850,29 @@ const Tower = {
             return false;
         }
 
-        this.currentSave.updatedAt = Date.now();
+        if (this.isSaving) {
+            return false;
+        }
 
-        await this.putSave(this.currentSave);
+        this.isSaving = true;
 
-        console.log(
-            "TOWER GAME SAVED:",
-            this.currentSave.id
-        );
+        try {
 
-        return true;
+            this.currentSave.updatedAt = Date.now();
+
+            await this.putSave(this.currentSave);
+
+            console.log(
+                "TOWER GAME SAVED:",
+                this.currentSave.id
+            );
+
+            return true;
+
+        } finally {
+
+            this.isSaving = false;
+        }
     },
 
     /* =====================================
@@ -937,7 +952,6 @@ const Tower = {
                 if (save) {
 
                     const player = save.player || {};
-
                     const progress = save.progress || {};
 
                     const name = this.escapeHTML(
@@ -960,12 +974,12 @@ const Tower = {
 
                             <p>
                                 Tầng cao nhất:
-                                ${progress.highestFloor || 1}
+                                ${Number(progress.highestFloor) || 1}
                             </p>
 
                             <p>
                                 Cấp độ:
-                                ${player.level || 1}
+                                ${Number(player.level) || 1}
                             </p>
 
                             <button
@@ -1037,6 +1051,14 @@ const Tower = {
 
     confirmDeleteSave(slotId) {
 
+        if (
+            !Number.isInteger(slotId) ||
+            slotId < 1 ||
+            slotId > this.MAX_SLOTS
+        ) {
+            return;
+        }
+
         const content = `
             <div style="text-align:center;">
 
@@ -1094,7 +1116,13 @@ const Tower = {
             "btn-confirm-delete"
         ).addEventListener(
             "click",
-            async () => {
+            async event => {
+
+                const button = event.currentTarget;
+
+                if (button.disabled) return;
+
+                button.disabled = true;
 
                 try {
 
@@ -1116,6 +1144,8 @@ const Tower = {
 
                     console.error(error);
 
+                    button.disabled = false;
+
                     this.showModal(
                         "LỖI",
                         "Không thể xóa hồ sơ. Vui lòng thử lại."
@@ -1129,7 +1159,6 @@ const Tower = {
         ).addEventListener(
             "click",
             () => {
-
                 this.showProfile();
             }
         );
@@ -1202,6 +1231,8 @@ const Tower = {
             "setting-sound"
         );
 
+        if (!music || !sound) return;
+
         music.addEventListener(
             "change",
             () => {
@@ -1227,11 +1258,13 @@ const Tower = {
 
         try {
 
-            return JSON.parse(
+            const stored = JSON.parse(
                 localStorage.getItem("TOWER_SETTINGS")
-            ) || {
-                music: true,
-                sound: true
+            );
+
+            return {
+                music: stored?.music ?? true,
+                sound: stored?.sound ?? true
             };
 
         } catch {
@@ -1245,10 +1278,20 @@ const Tower = {
 
     saveSettings(settings) {
 
-        localStorage.setItem(
-            "TOWER_SETTINGS",
-            JSON.stringify(settings)
-        );
+        try {
+
+            localStorage.setItem(
+                "TOWER_SETTINGS",
+                JSON.stringify(settings)
+            );
+
+        } catch (error) {
+
+            console.error(
+                "TOWER SETTINGS SAVE ERROR:",
+                error
+            );
+        }
     },
 
     /* =====================================
