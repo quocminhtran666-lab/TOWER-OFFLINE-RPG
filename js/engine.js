@@ -4,7 +4,7 @@
 /* =========================================
    TOWER - VÔ TẬN THÁP
    PHASER GAME ENGINE
-   VERSION 0.4.2
+   VERSION 0.4.3
    MOBILE OPTIMIZED
 ========================================= */
 
@@ -20,10 +20,7 @@ const TowerEngine = {
 
         backgroundColor: "#080d19",
 
-        // =================================
         // SCALE
-        // =================================
-
         scale: {
 
             mode: Phaser.Scale.RESIZE,
@@ -35,10 +32,7 @@ const TowerEngine = {
             height: 540
         },
 
-        // =================================
         // RENDER
-        // =================================
-
         pixelArt: true,
 
         roundPixels: true,
@@ -54,10 +48,7 @@ const TowerEngine = {
             powerPreference: "high-performance"
         },
 
-        // =================================
         // PHYSICS
-        // =================================
-
         physics: {
 
             default: "arcade",
@@ -76,10 +67,7 @@ const TowerEngine = {
             }
         },
 
-        // =================================
         // INPUT
-        // =================================
-
         input: {
 
             activePointers: 5,
@@ -87,19 +75,13 @@ const TowerEngine = {
             smoothFactor: 0
         },
 
-        // =================================
         // AUDIO
-        // =================================
-
         audio: {
 
             disableWebAudio: false
         },
 
-        // =================================
         // SCENES
-        // =================================
-
         scene: []
     },
 
@@ -109,8 +91,14 @@ const TowerEngine = {
 
     init() {
 
-        // HỦY GAME CŨ NẾU CÓ
         this.destroy();
+
+        if (typeof Phaser === "undefined") {
+
+            throw new Error(
+                "[TOWER] Phaser library not found."
+            );
+        }
 
         const container = document.getElementById(
             "game-container"
@@ -119,20 +107,53 @@ const TowerEngine = {
         if (!container) {
 
             throw new Error(
-                "TOWER: Game container not found."
+                "[TOWER] Game container not found."
             );
         }
 
-        // KHỞI TẠO PHASER
-        this.game = new Phaser.Game(
-            this.config
-        );
+        if (
+            typeof BootScene === "undefined" ||
+            typeof PreloadScene === "undefined" ||
+            typeof WorldScene === "undefined"
+        ) {
 
-        console.log(
-            "TOWER ENGINE STARTED - VERSION 0.4.2"
-        );
+            throw new Error(
+                "[TOWER] Game scenes are missing."
+            );
+        }
 
-        return this.game;
+        // REGISTER SCENES
+        const config = {
+            ...this.config,
+
+            scene: [
+                BootScene,
+                PreloadScene,
+                WorldScene
+            ]
+        };
+
+        try {
+
+            this.game = new Phaser.Game(config);
+
+            console.log(
+                "[TOWER] ENGINE STARTED - VERSION 0.4.3"
+            );
+
+            return this.game;
+
+        } catch (error) {
+
+            this.game = null;
+
+            console.error(
+                "[TOWER] ENGINE INITIALIZATION FAILED:",
+                error
+            );
+
+            throw error;
+        }
     },
 
     /* =====================================
@@ -148,4 +169,5 @@ const TowerEngine = {
             this.game = null;
         }
     }
+
 };
