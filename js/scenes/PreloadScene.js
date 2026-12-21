@@ -4,34 +4,42 @@
 /* =========================================
    TOWER - VÔ TẬN THÁP
    PRELOAD SCENE
-   VERSION 0.4.0
+   VERSION 0.4.1
+   PLAYER SPRITE ANIMATION
 ========================================= */
 
 class PreloadScene extends Phaser.Scene {
 
     constructor() {
         super("PreloadScene");
+
+        this.loadingText = null;
+        this.progressBar = null;
     }
+
+    /* =====================================
+       PRELOAD
+    ===================================== */
 
     preload() {
 
         const width = this.scale.width;
         const height = this.scale.height;
 
-        const loadingText = this.add.text(
+        this.loadingText = this.add.text(
             width / 2,
-            height / 2 - 30,
+            height / 2 - 35,
             "TOWER - ĐANG KHỞI TẠO",
             {
                 fontFamily: "monospace",
-                fontSize: "20px",
+                fontSize: "18px",
                 color: "#e5c77a"
             }
         ).setOrigin(0.5);
 
-        const progressBar = this.add.graphics();
+        this.progressBar = this.add.graphics();
 
-        // ẢNH THAM CHIẾU NHÂN VẬT A
+        // ẢNH NHÂN VẬT A
         this.load.image(
             "player_idle",
             "/TOWER-OFFLINE-RPG/assets/characters/player/A_idle_reference.png"
@@ -47,31 +55,43 @@ class PreloadScene extends Phaser.Scene {
             }
         );
 
-        // THEO DÕI TIẾN TRÌNH TẢI
+        // TIẾN TRÌNH TẢI
         this.load.on("progress", (value) => {
 
-            progressBar.clear();
+            this.progressBar.clear();
 
-            progressBar.fillStyle(0x292638, 1);
+            this.progressBar.fillStyle(
+                0x292638,
+                1
+            );
 
-            progressBar.fillRect(
+            this.progressBar.fillRect(
                 width / 2 - 150,
-                height / 2 + 10,
+                height / 2 + 5,
                 300,
                 12
             );
 
-            progressBar.fillStyle(0xd4af62, 1);
+            this.progressBar.fillStyle(
+                0xd4af62,
+                1
+            );
 
-            progressBar.fillRect(
+            this.progressBar.fillRect(
                 width / 2 - 150,
-                height / 2 + 10,
+                height / 2 + 5,
                 300 * value,
                 12
             );
+
+            this.loadingText.setText(
+                "TOWER - ĐANG KHỞI TẠO " +
+                Math.floor(value * 100) +
+                "%"
+            );
         });
 
-        // KIỂM TRA LỖI TẢI ASSET
+        // LỖI TẢI ASSET
         this.load.on("loaderror", (file) => {
 
             console.error(
@@ -79,132 +99,156 @@ class PreloadScene extends Phaser.Scene {
                 file.key,
                 file.src
             );
-
-            if (file.key === "player_idle") {
-                loadingText.setText("KHÔNG TẢI ĐƯỢC NHÂN VẬT A");
-            }
-
-            if (file.key === "player_atlas") {
-                loadingText.setText("KHÔNG TẢI ĐƯỢC SPRITE SHEET");
-            }
         });
 
-        // HOÀN TẤT
+        // HOÀN TẤT TẢI
         this.load.on("complete", () => {
 
-            progressBar.destroy();
+            this.progressBar.destroy();
 
-            const idleLoaded = this.textures.exists("player_idle");
-            const atlasLoaded = this.textures.exists("player_atlas");
+            const idleLoaded =
+                this.textures.exists("player_idle");
 
-            if (idleLoaded && atlasLoaded) {
+            const atlasLoaded =
+                this.textures.exists("player_atlas");
 
-                loadingText.setText("NHÂN VẬT A ĐÃ TẢI");
+            if (atlasLoaded) {
 
-                console.log("TOWER: PLAYER A LOADED");
-                console.log("TOWER: PLAYER ATLAS LOADED");
+                this.loadingText.setText(
+                    "ĐÃ TẢI SPRITE SHEET"
+                );
+
+                console.log(
+                    "TOWER: PLAYER ATLAS LOADED"
+                );
+
+            } else if (idleLoaded) {
+
+                this.loadingText.setText(
+                    "ĐÃ TẢI ẢNH NHÂN VẬT"
+                );
+
+                console.warn(
+                    "TOWER: ATLAS NOT FOUND"
+                );
 
             } else {
 
-                loadingText.setText("ASSET LOAD FAILED");
+                this.loadingText.setText(
+                    "KHÔNG TẢI ĐƯỢC NHÂN VẬT"
+                );
 
-                console.error("TOWER: ASSET LOAD FAILED");
+                console.error(
+                    "TOWER: PLAYER ASSETS FAILED"
+                );
             }
 
-            this.time.delayedCall(500, () => {
-                loadingText.destroy();
-            });
-
-            console.log("TOWER: ASSETS LOADED");
+            console.log(
+                "TOWER: ASSETS LOADED"
+            );
         });
     }
 
+    /* =====================================
+       CREATE ANIMATIONS
+    ===================================== */
+
     create() {
 
-        // ĐĂNG KÝ HOẠT ẢNH A
         if (this.textures.exists("player_atlas")) {
 
-            // IDLE - ĐỨNG YÊN
-            this.createPlayerAnimation(
-                "A_idle",
-                0,
-                5,
-                6,
-                -1
-            );
+            this.createPlayerAnimations();
 
-            // RUN - CHẠY
-            this.createPlayerAnimation(
-                "A_run",
-                6,
-                11,
-                10,
-                -1
-            );
+        } else {
 
-            // JUMP - NHẢY
-            this.createPlayerAnimation(
-                "A_jump",
-                12,
-                17,
-                9,
-                0
-            );
-
-            // DASH - LƯỚT
-            this.createPlayerAnimation(
-                "A_dash",
-                18,
-                23,
-                14,
-                0
-            );
-
-            // MAGIC - THI TRIỂN NĂNG LỰC
-            this.createPlayerAnimation(
-                "A_magic",
-                24,
-                29,
-                10,
-                0
-            );
-
-            // RECOVERY - PHẢN ỨNG
-            this.createPlayerAnimation(
-                "A_recovery",
-                30,
-                35,
-                8,
-                0
+            console.warn(
+                "TOWER: USING STATIC PLAYER IMAGE"
             );
         }
-
-        console.log("TOWER: PLAYER ANIMATIONS REGISTERED");
 
         this.scene.start("WorldScene");
     }
 
-    // HÀM TẠO ANIMATION
-    createPlayerAnimation(key, start, end, frameRate, repeat) {
+    /* =====================================
+       PLAYER ANIMATIONS
+    ===================================== */
 
-        if (this.anims.exists(key)) {
-            return;
-        }
+    createPlayerAnimations() {
 
-        this.anims.create({
+        const animations = [
+            {
+                key: "A_idle",
+                start: 0,
+                end: 5,
+                frameRate: 6,
+                repeat: -1
+            },
 
-            key: key,
+            {
+                key: "A_run",
+                start: 6,
+                end: 11,
+                frameRate: 10,
+                repeat: -1
+            },
 
-            frames: this.anims.generateFrameNumbers(
-                "player_atlas",
-                {
-                    start: start,
-                    end: end
-                }
-            ),
+            {
+                key: "A_jump",
+                start: 12,
+                end: 17,
+                frameRate: 9,
+                repeat: 0
+            },
 
-            frameRate: frameRate,
-            repeat: repeat
+            {
+                key: "A_dash",
+                start: 18,
+                end: 23,
+                frameRate: 14,
+                repeat: 0
+            },
+
+            {
+                key: "A_magic",
+                start: 24,
+                end: 29,
+                frameRate: 10,
+                repeat: 0
+            },
+
+            {
+                key: "A_recovery",
+                start: 30,
+                end: 35,
+                frameRate: 8,
+                repeat: 0
+            }
+        ];
+
+        animations.forEach((animation) => {
+
+            if (this.anims.exists(animation.key)) {
+                this.anims.remove(animation.key);
+            }
+
+            this.anims.create({
+                key: animation.key,
+
+                frames: this.anims.generateFrameNumbers(
+                    "player_atlas",
+                    {
+                        start: animation.start,
+                        end: animation.end
+                    }
+                ),
+
+                frameRate: animation.frameRate,
+                repeat: animation.repeat
+            });
         });
+
+        console.log(
+            "TOWER: PLAYER ANIMATIONS CREATED"
+        );
     }
 }
