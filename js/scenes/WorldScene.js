@@ -1,11 +1,13 @@
 
+
 "use strict";
 
 /* =========================================
    TOWER - VÔ TẬN THÁP
    WORLD SCENE
-   VERSION 0.3.1
+   VERSION 0.4.0
    MOBILE RESPONSIVE
+   CHARACTER ANIMATION
 ========================================= */
 
 class WorldScene extends Phaser.Scene {
@@ -25,7 +27,15 @@ class WorldScene extends Phaser.Scene {
 
         this.menuButtons = [];
         this.touchButtons = [];
+
+        this.animationTime = 0;
+        this.playerState = "idle";
+        this.facing = 1;
     }
+
+    /* =====================================
+       CREATE
+    ===================================== */
 
     create() {
 
@@ -51,7 +61,7 @@ class WorldScene extends Phaser.Scene {
 
         this.physics.add.existing(this.floor, true);
 
-        // PLAYER A - PIXEL ART
+        // PLAYER A
         this.player = this.add.image(
             150,
             height - 110,
@@ -74,7 +84,7 @@ class WorldScene extends Phaser.Scene {
         this.nameText = this.add.text(
             150,
             height - 160,
-            playerData.displayName || "A",
+            this.getPlayerName(),
             {
                 fontFamily: "monospace",
                 fontSize: "15px",
@@ -100,8 +110,27 @@ class WorldScene extends Phaser.Scene {
 
         this.scale.on("resize", this.handleResize, this);
 
-        console.log("TOWER: WORLD READY 0.3.1");
+        console.log("TOWER: WORLD READY 0.4.0");
     }
+
+    /* =====================================
+       PLAYER NAME
+    ===================================== */
+
+    getPlayerName() {
+
+        const player = Tower.currentSave?.player;
+
+        return (
+            player?.displayName ||
+            player?.name ||
+            "A"
+        );
+    }
+
+    /* =====================================
+       BACKGROUND
+    ===================================== */
 
     createBackground(width, height) {
 
@@ -110,8 +139,10 @@ class WorldScene extends Phaser.Scene {
         graphics.fillStyle(0xc5a66a, 0.35);
 
         for (let i = 0; i < 45; i++) {
+
             const x = Phaser.Math.Between(0, width);
             const y = Phaser.Math.Between(70, height - 100);
+
             graphics.fillRect(x, y, 2, 2);
         }
 
@@ -131,12 +162,21 @@ class WorldScene extends Phaser.Scene {
 
         graphics.fillStyle(0x393044, 1);
 
-        graphics.fillRect(0, height - 70, width, 4);
+        graphics.fillRect(
+            0,
+            height - 70,
+            width,
+            4
+        );
 
         graphics.setDepth(-10);
 
         this.backgroundGraphics = graphics;
     }
+
+    /* =====================================
+       HUD
+    ===================================== */
 
     createHUD() {
 
@@ -153,7 +193,7 @@ class WorldScene extends Phaser.Scene {
 
         this.hudName = this.add.text(
             20, 12,
-            player.displayName || "A",
+            this.getPlayerName(),
             {
                 fontFamily: "monospace",
                 fontSize: "15px",
@@ -247,6 +287,8 @@ class WorldScene extends Phaser.Scene {
 
         const player = Tower.currentSave.player;
 
+        this.hudName.setText(this.getPlayerName());
+
         const hp = player.health ?? 100;
         const maxHp = player.maxHealth ?? 100;
 
@@ -271,6 +313,10 @@ class WorldScene extends Phaser.Scene {
             0x318fc7
         );
     }
+
+    /* =====================================
+       MENU BUTTONS
+    ===================================== */
 
     createMenuButtons() {
 
@@ -326,6 +372,10 @@ class WorldScene extends Phaser.Scene {
             this.menuButtons.push({ button, label });
         });
     }
+
+    /* =====================================
+       TOUCH CONTROLS
+    ===================================== */
 
     createTouchControls() {
 
@@ -388,6 +438,7 @@ class WorldScene extends Phaser.Scene {
         });
 
         const release = () => {
+
             button.setFillStyle(0x292638);
             onUp();
         };
@@ -397,6 +448,10 @@ class WorldScene extends Phaser.Scene {
 
         return { button, text };
     }
+
+    /* =====================================
+       RESPONSIVE UI
+    ===================================== */
 
     positionUI(width, height) {
 
@@ -410,7 +465,6 @@ class WorldScene extends Phaser.Scene {
         this.floorText.setPosition(width - 15, 12);
 
         const menuX = width - 48;
-
         const menuStartY = height < 450 ? 100 : 125;
 
         this.menuButtons.forEach((item, index) => {
@@ -458,6 +512,10 @@ class WorldScene extends Phaser.Scene {
             this.closeWindow();
         }
     }
+
+    /* =====================================
+       WINDOWS
+    ===================================== */
 
     openWindow(title, type) {
 
@@ -554,17 +612,22 @@ class WorldScene extends Phaser.Scene {
         layer.add(body);
     }
 
+    /* =====================================
+       WINDOW CONTENT
+    ===================================== */
+
     getWindowContent(type) {
 
         const save = Tower.currentSave;
         const player = save.player;
+        const playerName = this.getPlayerName();
 
         switch (type) {
 
             case "character":
 
                 return [
-                    "NHÂN VẬT: " + (player.displayName || "A"),
+                    "NHÂN VẬT: " + playerName,
                     "",
                     "Danh tính: A",
                     "Cấp độ: " + (player.level || 1),
@@ -626,16 +689,17 @@ class WorldScene extends Phaser.Scene {
 
                 if (skills.length === 0) {
                     return [
-                        "KỸ NĂNG",
+                        "KỸ NĂNG CỦA " + playerName.toUpperCase(),
                         "",
                         "Chưa hấp thu kỹ năng nào.",
                         "",
-                        "Năng lực của A sẽ dần thức tỉnh trong hành trình."
+                        "Năng lực của " + playerName +
+                        " sẽ dần thức tỉnh trong hành trình."
                     ].join("\n");
                 }
 
                 return [
-                    "KỸ NĂNG ĐÃ SỞ HỮU",
+                    "KỸ NĂNG CỦA " + playerName.toUpperCase(),
                     "",
                     ...skills.map((skill, index) =>
                         (index + 1) + ". " +
@@ -649,6 +713,10 @@ class WorldScene extends Phaser.Scene {
         }
     }
 
+    /* =====================================
+       CLOSE WINDOW
+    ===================================== */
+
     closeWindow() {
 
         if (this.windowLayer) {
@@ -660,16 +728,140 @@ class WorldScene extends Phaser.Scene {
         this.moveRight = false;
     }
 
-    update() {
+    /* =====================================
+       CHARACTER ANIMATION
+    ===================================== */
+
+    updatePlayerAnimation(delta) {
+
+        if (!this.player || !this.player.body) return;
+
+        const body = this.player.body;
+        const grounded = body.blocked.down || body.touching.down;
+
+        const moving = Math.abs(body.velocity.x) > 10;
+
+        this.animationTime += delta;
+
+        let newState = "idle";
+
+        if (!grounded) {
+
+            if (body.velocity.y < 0) {
+                newState = "jump";
+            } else {
+                newState = "fall";
+            }
+
+        } else if (moving) {
+
+            newState = "walk";
+        }
+
+        this.playerState = newState;
+
+        // Hướng nhân vật
+        if (body.velocity.x < -10) {
+            this.facing = -1;
+        } else if (body.velocity.x > 10) {
+            this.facing = 1;
+        }
+
+        this.player.setFlipX(this.facing < 0);
+
+        // Chuyển động mặc định
+        let scaleX = 52;
+        let scaleY = 65;
+        let angle = 0;
+
+        switch (newState) {
+
+            case "idle": {
+
+                const bob = Math.sin(
+                    this.animationTime * 0.004
+                ) * 2;
+
+                this.player.y = body.y + body.height / 2 + bob;
+
+                angle = Math.sin(
+                    this.animationTime * 0.002
+                ) * 1.2;
+
+                break;
+            }
+
+            case "walk": {
+
+                const step = Math.sin(
+                    this.animationTime * 0.018
+                );
+
+                const bob = Math.abs(step) * 4;
+
+                this.player.y =
+                    body.y + body.height / 2 - bob;
+
+                angle = step * 3;
+
+                scaleY = 65 - Math.abs(step) * 2;
+
+                break;
+            }
+
+            case "jump": {
+
+                this.player.y =
+                    body.y + body.height / 2;
+
+                scaleX = 48;
+                scaleY = 70;
+                angle = this.facing * -2;
+
+                break;
+            }
+
+            case "fall": {
+
+                this.player.y =
+                    body.y + body.height / 2;
+
+                scaleX = 55;
+                scaleY = 61;
+                angle = this.facing * 2;
+
+                break;
+            }
+        }
+
+        this.player.setDisplaySize(scaleX, scaleY);
+        this.player.setAngle(angle);
+
+        this.nameText.setPosition(
+            this.player.x,
+            this.player.y - 48
+        );
+    }
+
+    /* =====================================
+       UPDATE
+    ===================================== */
+
+    update(time, delta) {
 
         if (!this.player || !this.player.body) return;
 
         const body = this.player.body;
 
         if (this.windowLayer) {
+
             body.setVelocityX(0);
+
             this.moveLeft = false;
             this.moveRight = false;
+
+            this.updatePlayerAnimation(delta);
+
             return;
         }
 
@@ -688,8 +880,11 @@ class WorldScene extends Phaser.Scene {
             this.keys.D.isDown;
 
         if (left) {
+
             body.setVelocityX(-speed);
+
         } else if (right) {
+
             body.setVelocityX(speed);
         }
 
@@ -697,19 +892,21 @@ class WorldScene extends Phaser.Scene {
             Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
             Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
 
+        const grounded =
+            body.blocked.down ||
+            body.touching.down;
+
         if (
             (this.jumpQueued || keyboardJump) &&
-            body.blocked.down
+            grounded
         ) {
+
             body.setVelocityY(-480);
         }
 
         this.jumpQueued = false;
 
-        this.nameText.setPosition(
-            this.player.x,
-            this.player.y - 48
-        );
+        this.updatePlayerAnimation(delta);
 
         this.updateHUD();
     }
