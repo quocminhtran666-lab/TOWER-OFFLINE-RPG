@@ -4,7 +4,8 @@
 /* =========================================
    TOWER - VÔ TẬN THÁP
    PRELOAD SCENE
-   VERSION 0.5.0
+   VERSION 0.5.2
+   ANIMATION COMPATIBILITY
 ========================================= */
 
 class PreloadScene extends Phaser.Scene {
@@ -35,13 +36,11 @@ class PreloadScene extends Phaser.Scene {
 
         this.progressBar = this.add.graphics();
 
-        // PLAYER A - REFERENCE
         this.load.image(
             "player_idle",
             "assets/characters/player/A_idle_reference.png"
         );
 
-        // PLAYER A - SPRITE SHEET 6x6
         this.load.spritesheet(
             "player_atlas",
             "assets/characters/player/A_sprite_atlas_6x6_128.png",
@@ -51,7 +50,6 @@ class PreloadScene extends Phaser.Scene {
             }
         );
 
-        // LOADING PROGRESS
         this.load.on("progress", (value) => {
 
             if (!this.progressBar || !this.loadingText) {
@@ -61,7 +59,6 @@ class PreloadScene extends Phaser.Scene {
             this.progressBar.clear();
 
             this.progressBar.fillStyle(0x292638, 1);
-
             this.progressBar.fillRect(
                 width / 2 - 150,
                 height / 2 + 5,
@@ -70,7 +67,6 @@ class PreloadScene extends Phaser.Scene {
             );
 
             this.progressBar.fillStyle(0xd4af62, 1);
-
             this.progressBar.fillRect(
                 width / 2 - 150,
                 height / 2 + 5,
@@ -84,7 +80,6 @@ class PreloadScene extends Phaser.Scene {
             );
         });
 
-        // LOAD ERROR
         this.load.on("loaderror", (file) => {
 
             this.loadErrors.push(file.key);
@@ -95,7 +90,6 @@ class PreloadScene extends Phaser.Scene {
                 file.src
             );
         });
-
     }
 
     create() {
@@ -154,12 +148,10 @@ class PreloadScene extends Phaser.Scene {
 
     createPlayerAnimations(frameCount) {
 
-        // Chia sprite sheet thành 6 nhóm tạm thời.
-        // Chưa gán tên động tác khi chưa xác minh từng frame.
-
         const groups = [
             {
                 key: "A_group_1",
+                alias: "A_idle",
                 start: 0,
                 end: 5,
                 frameRate: 6,
@@ -167,6 +159,7 @@ class PreloadScene extends Phaser.Scene {
             },
             {
                 key: "A_group_2",
+                alias: "A_run",
                 start: 6,
                 end: 11,
                 frameRate: 10,
@@ -174,6 +167,7 @@ class PreloadScene extends Phaser.Scene {
             },
             {
                 key: "A_group_3",
+                alias: "A_jump",
                 start: 12,
                 end: 17,
                 frameRate: 10,
@@ -181,6 +175,7 @@ class PreloadScene extends Phaser.Scene {
             },
             {
                 key: "A_group_4",
+                alias: "A_dash",
                 start: 18,
                 end: 23,
                 frameRate: 14,
@@ -188,6 +183,7 @@ class PreloadScene extends Phaser.Scene {
             },
             {
                 key: "A_group_5",
+                alias: "A_magic",
                 start: 24,
                 end: 29,
                 frameRate: 10,
@@ -195,6 +191,7 @@ class PreloadScene extends Phaser.Scene {
             },
             {
                 key: "A_group_6",
+                alias: "A_recovery",
                 start: 30,
                 end: 35,
                 frameRate: 8,
@@ -214,31 +211,50 @@ class PreloadScene extends Phaser.Scene {
                 return;
             }
 
-            if (this.anims.exists(group.key)) {
-                this.anims.remove(group.key);
-            }
+            const frameConfig = {
+                start: group.start,
+                end: group.end
+            };
 
-            this.anims.create({
+            // ORIGINAL GROUP
+            this.createAnimation(
+                group.key,
+                frameConfig,
+                group.frameRate,
+                group.repeat
+            );
 
-                key: group.key,
-
-                frames: this.anims.generateFrameNumbers(
-                    "player_atlas",
-                    {
-                        start: group.start,
-                        end: group.end
-                    }
-                ),
-
-                frameRate: group.frameRate,
-                repeat: group.repeat
-            });
-
+            // COMPATIBILITY ALIAS
+            this.createAnimation(
+                group.alias,
+                frameConfig,
+                group.frameRate,
+                group.repeat
+            );
         });
 
         console.log(
-            "[TOWER] PLAYER FRAME GROUPS CREATED"
+            "[TOWER] PLAYER ANIMATIONS CREATED"
         );
     }
 
+    createAnimation(key, frameConfig, frameRate, repeat) {
+
+        if (this.anims.exists(key)) {
+            this.anims.remove(key);
+        }
+
+        this.anims.create({
+
+            key: key,
+
+            frames: this.anims.generateFrameNumbers(
+                "player_atlas",
+                frameConfig
+            ),
+
+            frameRate: frameRate,
+            repeat: repeat
+        });
+    }
 }
