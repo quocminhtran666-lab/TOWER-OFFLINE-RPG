@@ -1,11 +1,10 @@
 
-
 "use strict";
 
 /* =========================================
    TOWER - VÔ TẬN THÁP
    MAIN GAME CONTROLLER
-   VERSION 0.2.0
+   VERSION 0.3.0
 ========================================= */
 
 const Tower = {
@@ -44,8 +43,6 @@ const Tower = {
 
     /* =====================================
        DATABASE
-       Giữ nguyên keyPath: id để tương thích
-       với dữ liệu lưu game phiên bản trước.
     ===================================== */
 
     openDatabase() {
@@ -148,6 +145,38 @@ const Tower = {
             transaction.oncomplete = () => resolve(true);
             transaction.onerror = () => reject(transaction.error);
             transaction.onabort = () => reject(transaction.error);
+        });
+    },
+
+    deleteSave(slotId) {
+        return new Promise((resolve, reject) => {
+
+            if (!this.db) {
+                reject(new Error("Database is not ready"));
+                return;
+            }
+
+            const transaction = this.db.transaction(
+                this.STORE_NAME,
+                "readwrite"
+            );
+
+            transaction.objectStore(
+                this.STORE_NAME
+            ).delete(slotId);
+
+            transaction.oncomplete = () => {
+                console.log("TOWER SAVE DELETED:", slotId);
+                resolve(true);
+            };
+
+            transaction.onerror = () => {
+                reject(transaction.error);
+            };
+
+            transaction.onabort = () => {
+                reject(transaction.error);
+            };
         });
     },
 
@@ -381,7 +410,6 @@ const Tower = {
 
             this.currentSave = saves[0];
 
-            // Tương thích dữ liệu cũ
             if (!this.currentSave.player.displayName) {
                 this.currentSave.player.displayName =
                     this.currentSave.player.name || "A";
@@ -453,18 +481,16 @@ const Tower = {
 
         container.innerHTML = "";
 
-        // Đăng ký các cảnh vào Phaser
         TowerEngine.config.scene = [
             BootScene,
             PreloadScene,
             WorldScene
         ];
 
-        // Khởi chạy Phaser
         TowerEngine.init();
 
         this.createBackButton();
-        
+
         console.log(
             "TOWER GAME STARTED:",
             this.currentSave.player.displayName
@@ -565,10 +591,37 @@ const Tower = {
                         margin-bottom:10px;
                         text-align:left;
                     ">
+
                         <strong>HỒ SƠ ${i}</strong>
+
                         <p>Nhân vật: ${name}</p>
-                        <p>Tầng cao nhất: ${progress.highestFloor || 1}</p>
-                        <p>Cấp độ: ${player.level || 1}</p>
+
+                        <p>
+                            Tầng cao nhất:
+                            ${progress.highestFloor || 1}
+                        </p>
+
+                        <p>
+                            Cấp độ:
+                            ${player.level || 1}
+                        </p>
+
+                        <button
+                            class="btn-delete-save"
+                            data-slot="${i}"
+                            style="
+                                width:100%;
+                                padding:11px;
+                                margin-top:8px;
+                                background:#54252b;
+                                color:#ffdada;
+                                border:1px solid #a34c55;
+                                font-weight:bold;
+                            "
+                        >
+                            XÓA HỒ SƠ
+                        </button>
+
                     </div>
                 `;
 
@@ -588,9 +641,113 @@ const Tower = {
         }
 
         this.showModal("HỒ SƠ A", content);
+
+        document.querySelectorAll(".btn-delete-save")
+            .forEach(button => {
+
+                button.addEventListener("click", () => {
+
+                    const slotId = Number(
+                        button.dataset.slot
+                    );
+
+                    this.confirmDeleteSave(slotId);
+                });
+            });
+    },
+
+    confirmDeleteSave(slotId) {
+
+        const content = `
+            <div style="text-align:center;">
+
+                <p>
+                    Anh có chắc chắn muốn xóa
+                    <strong>HỒ SƠ ${slotId}</strong>?
+                </p>
+
+                <p style="
+                    color:#ff7777;
+                    font-size:13px;
+                ">
+                    Dữ liệu hành trình trong ô lưu này
+                    sẽ bị xóa và không thể khôi phục.
+                </p>
+
+                <button
+                    id="btn-confirm-delete"
+                    style="
+                        width:100%;
+                        padding:13px;
+                        margin-top:12px;
+                        background:#8b3038;
+                        color:white;
+                        border:1px solid #c45b64;
+                        font-weight:bold;
+                    "
+                >
+                    XÁC NHẬN XÓA
+                </button>
+
+                <button
+                    id="btn-cancel-delete"
+                    style="
+                        width:100%;
+                        padding:13px;
+                        margin-top:8px;
+                        background:#252a3a;
+                        color:#f0d69a;
+                        border:1px solid #806b45;
+                    "
+                >
+                    HỦY
+                </button>
+
+            </div>
+        `;
+
+        this.showModal("XÁC NHẬN XÓA HỒ SƠ", content);
+
+        document.getElementById("btn-confirm-delete")
+            .addEventListener("click", async () => {
+
+                try {
+
+                    await this.deleteSave(slotId);
+
+                    if (
+                        this.currentSave &&
+                        this.currentSave.id === slotId
+                    ) {
+                        this.currentSave = null;
+                    }
+
+                    await this.updateContinueButton();
+
+                    await this.showProfile();
+
+                } catch (error) {
+
+                    console.error(
+                        "DELETE SAVE ERROR:",
+                        error
+                    );
+
+                    this.showModal(
+                        "LỖI",
+                        "Không thể xóa hồ sơ. Vui lòng thử lại."
+                    );
+                }
+            });
+
+        document.getElementById("btn-cancel-delete")
+            .addEventListener("click", () => {
+                this.showProfile();
+            });
     },
 
     escapeHTML(value) {
+
         return String(value).replace(/[&<>"']/g, char => ({
             "&": "&amp;",
             "<": "&lt;",
