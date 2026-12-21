@@ -4,9 +4,9 @@
 /* =========================================
    TOWER - VÔ TẬN THÁP
    WORLD SCENE
-   VERSION 0.4.1
+   VERSION 0.4.3
    MOBILE RESPONSIVE
-   SPRITE ANIMATION + DASH
+   PLAYER ANIMATION + DASH
 ========================================= */
 
 class WorldScene extends Phaser.Scene {
@@ -22,6 +22,7 @@ class WorldScene extends Phaser.Scene {
         // PLAYER
         this.player = null;
         this.nameText = null;
+        this.floor = null;
 
         // UI
         this.hpGraphics = null;
@@ -32,7 +33,6 @@ class WorldScene extends Phaser.Scene {
         this.touchButtons = [];
 
         // ANIMATION
-        this.animationTime = 0;
         this.playerState = "";
         this.facing = 1;
 
@@ -44,6 +44,13 @@ class WorldScene extends Phaser.Scene {
         this.dashDuration = 180;
         this.dashCooldown = 700;
         this.dashSpeed = 520;
+
+        // MOVEMENT SETTINGS
+        this.moveSpeed = 220;
+        this.jumpSpeed = 480;
+
+        // RESIZE
+        this.resizeHandler = null;
     }
 
     /* =====================================
@@ -56,68 +63,29 @@ class WorldScene extends Phaser.Scene {
         const height = this.scale.height;
 
         const save = Tower.currentSave;
-        const playerData = save.player;
+
+        if (!save || !save.player) {
+            console.error("[TOWER] SAVE DATA NOT FOUND.");
+            return;
+        }
 
         this.cameras.main.setBackgroundColor("#080914");
 
         this.createBackground(width, height);
 
         this.physics.world.setBounds(
-            0,
-            0,
-            width,
-            height
+            0, 0, width, height
         );
 
-        // FLOOR
-        this.floor = this.add.rectangle(
-            width / 2,
-            height - 35,
-            width,
-            70,
-            0x252638
-        );
+        this.createFloor(width, height);
+        this.createPlayer(height);
 
-        this.physics.add.existing(this.floor, true);
+        this.createHUD();
+        this.createTouchControls();
+        this.createMenuButtons();
 
-        // PLAYER A
-        const playerTexture =
-            this.textures.exists("player_atlas")
-                ? "player_atlas"
-                : "player_idle";
+        this.positionUI(width, height);
 
-        this.player = this.physics.add.sprite(
-            150,
-            height - 110,
-            playerTexture,
-            0
-        );
-
-        this.player.setDisplaySize(52, 65);
-
-        this.player.body.setSize(38, 58);
-        this.player.body.setCollideWorldBounds(true);
-
-        this.physics.add.collider(
-            this.player,
-            this.floor
-        );
-
-        // PLAYER NAME
-        this.nameText = this.add.text(
-            150,
-            height - 160,
-            this.getPlayerName(),
-            {
-                fontFamily: "monospace",
-                fontSize: "15px",
-                color: "#f0d69a",
-                stroke: "#080914",
-                strokeThickness: 4
-            }
-        ).setOrigin(0.5);
-
-        // KEYBOARD
         this.cursors =
             this.input.keyboard.createCursorKeys();
 
@@ -128,28 +96,97 @@ class WorldScene extends Phaser.Scene {
             SHIFT: Phaser.Input.Keyboard.KeyCodes.SHIFT
         });
 
-        // HUD + CONTROLS
-        this.createHUD();
-        this.createTouchControls();
-        this.createMenuButtons();
-
-        this.positionUI(width, height);
+        this.resizeHandler = this.handleResize.bind(this);
 
         this.scale.on(
             "resize",
-            this.handleResize,
-            this
+            this.resizeHandler
         );
 
-        // INITIAL ANIMATION
+        this.events.once("shutdown", () => {
+            this.scale.off(
+                "resize",
+                this.resizeHandler
+            );
+        });
+
         this.playPlayerAnimation("idle");
 
-        console.log("TOWER: WORLD READY 0.4.1");
+        console.log("[TOWER] WORLD READY 0.4.3");
     }
 
     /* =====================================
-       PLAYER NAME
+       FLOOR
     ===================================== */
+
+    createFloor(width, height) {
+
+        this.floor = this.add.rectangle(
+            width / 2,
+            height - 35,
+            width,
+            70,
+            0x252638
+        );
+
+        this.physics.add.existing(
+            this.floor,
+            true
+        );
+    }
+
+    /* =====================================
+       PLAYER
+    ===================================== */
+
+    createPlayer(height) {
+
+        const texture =
+            this.textures.exists("player_atlas")
+                ? "player_atlas"
+                : "player_idle";
+
+        if (!this.textures.exists(texture)) {
+            console.error("[TOWER] PLAYER TEXTURE MISSING.");
+            return;
+        }
+
+        this.player = this.physics.add.sprite(
+            150,
+            height - 110,
+            texture,
+            0
+        );
+
+        this.player.setDisplaySize(52, 65);
+
+        this.player.body.setSize(38, 58);
+
+        this.player.body.setCollideWorldBounds(true);
+
+        this.player.body.setMaxVelocity(
+            600,
+            900
+        );
+
+        this.physics.add.collider(
+            this.player,
+            this.floor
+        );
+
+        this.nameText = this.add.text(
+            this.player.x,
+            this.player.y - 48,
+            this.getPlayerName(),
+            {
+                fontFamily: "monospace",
+                fontSize: "15px",
+                color: "#f0d69a",
+                stroke: "#080914",
+                strokeThickness: 4
+            }
+        ).setOrigin(0.5);
+    }
 
     getPlayerName() {
 
@@ -175,9 +212,10 @@ class WorldScene extends Phaser.Scene {
         for (let i = 0; i < 45; i++) {
 
             const x = Phaser.Math.Between(0, width);
+
             const y = Phaser.Math.Between(
                 70,
-                height - 100
+                Math.max(71, height - 100)
             );
 
             graphics.fillRect(x, y, 2, 2);
@@ -285,7 +323,7 @@ class WorldScene extends Phaser.Scene {
 
         this.floorText = this.add.text(
             0, 15,
-            "TẦNG " + (save.progress.currentFloor || 1),
+            "TẦNG " + (save.progress?.currentFloor || 1),
             {
                 fontFamily: "monospace",
                 fontSize: "13px",
@@ -314,10 +352,7 @@ class WorldScene extends Phaser.Scene {
         graphics.fillStyle(0x080914, 1);
 
         graphics.fillRect(
-            x,
-            y,
-            width,
-            height
+            x, y, width, height
         );
 
         graphics.fillStyle(color, 1);
@@ -336,10 +371,7 @@ class WorldScene extends Phaser.Scene {
         );
 
         graphics.strokeRect(
-            x,
-            y,
-            width,
-            height
+            x, y, width, height
         );
     }
 
@@ -451,25 +483,37 @@ class WorldScene extends Phaser.Scene {
 
         this.leftControl = this.createTouchButton(
             "◀",
-            () => this.moveLeft = true,
-            () => this.moveLeft = false
+            () => {
+                this.moveLeft = true;
+            },
+            () => {
+                this.moveLeft = false;
+            }
         );
 
         this.rightControl = this.createTouchButton(
             "▶",
-            () => this.moveRight = true,
-            () => this.moveRight = false
+            () => {
+                this.moveRight = true;
+            },
+            () => {
+                this.moveRight = false;
+            }
         );
 
         this.jumpControl = this.createTouchButton(
             "▲",
-            () => this.jumpQueued = true,
+            () => {
+                this.jumpQueued = true;
+            },
             () => {}
         );
 
         this.dashControl = this.createTouchButton(
             "⚡",
-            () => this.requestDash(),
+            () => {
+                this.requestDash();
+            },
             () => {}
         );
 
@@ -554,7 +598,7 @@ class WorldScene extends Phaser.Scene {
         const menuX = width - 48;
 
         const menuStartY =
-            height < 450 ? 100 : 125;
+            height < 450 ? 95 : 125;
 
         this.menuButtons.forEach((item, index) => {
 
@@ -566,41 +610,25 @@ class WorldScene extends Phaser.Scene {
 
         const controlY = height - 58;
 
-        this.leftControl.button.setPosition(
-            48, controlY
-        );
+        const positions = [
+            [this.leftControl, 48, controlY],
+            [this.rightControl, 125, controlY],
+            [this.jumpControl, width - 55, controlY],
+            [this.dashControl, width - 130, controlY]
+        ];
 
-        this.leftControl.text.setPosition(
-            48, controlY
-        );
+        positions.forEach(([control, x, y]) => {
 
-        this.rightControl.button.setPosition(
-            125, controlY
-        );
+            control.button.setPosition(x, y);
+            control.text.setPosition(x, y);
+        });
 
-        this.rightControl.text.setPosition(
-            125, controlY
-        );
-
-        this.jumpControl.button.setPosition(
-            width - 55,
-            controlY
-        );
-
-        this.jumpControl.text.setPosition(
-            width - 55,
-            controlY
-        );
-
-        this.dashControl.button.setPosition(
-            width - 130,
-            controlY
-        );
-
-        this.dashControl.text.setPosition(
-            width - 130,
-            controlY
-        );
+        if (this.nameText && this.player) {
+            this.nameText.setPosition(
+                this.player.x,
+                this.player.y - 48
+            );
+        }
     }
 
     handleResize(gameSize) {
@@ -609,20 +637,20 @@ class WorldScene extends Phaser.Scene {
         const height = gameSize.height;
 
         this.physics.world.setBounds(
-            0,
-            0,
-            width,
-            height
+            0, 0, width, height
         );
 
-        this.floor.setPosition(
-            width / 2,
-            height - 35
-        );
+        if (this.floor) {
 
-        this.floor.setSize(width, 70);
+            this.floor.setPosition(
+                width / 2,
+                height - 35
+            );
 
-        this.floor.body.updateFromGameObject();
+            this.floor.setSize(width, 70);
+
+            this.floor.body.updateFromGameObject();
+        }
 
         this.positionUI(width, height);
 
@@ -775,10 +803,7 @@ class WorldScene extends Phaser.Scene {
 
                     "",
                     "Tầng hiện tại: " +
-                        (save.progress.currentFloor || 1),
-
-                    "",
-                    "Thuộc tính và chỉ số chi tiết sẽ được phát triển tiếp."
+                        (save.progress?.currentFloor || 1)
                 ].join("\n");
 
             case "equipment":
@@ -787,7 +812,6 @@ class WorldScene extends Phaser.Scene {
                     "TRANG BỊ",
                     "",
                     "Vũ khí: Chưa trang bị",
-                    "",
                     "Mũ: Chưa trang bị",
                     "Giáp: Chưa trang bị",
                     "Găng tay: Chưa trang bị",
@@ -835,9 +859,7 @@ class WorldScene extends Phaser.Scene {
                         "",
                         "Chưa hấp thu kỹ năng nào.",
                         "",
-                        "Năng lực của " +
-                            playerName +
-                            " sẽ dần thức tỉnh trong hành trình."
+                        "Năng lực sẽ dần thức tỉnh trong hành trình."
                     ].join("\n");
                 }
 
@@ -878,7 +900,7 @@ class WorldScene extends Phaser.Scene {
     }
 
     /* =====================================
-       PLAY PLAYER ANIMATION
+       PLAYER ANIMATION
     ===================================== */
 
     playPlayerAnimation(state) {
@@ -904,14 +926,14 @@ class WorldScene extends Phaser.Scene {
                 this.player.anims.currentAnim &&
                 this.player.anims.currentAnim.key === animation
             ) {
+                this.playerState = state;
                 return;
             }
 
             this.player.play(animation, true);
 
         } else if (
-            this.textures.exists("player_idle") &&
-            this.player.texture.key !== "player_idle"
+            this.textures.exists("player_idle")
         ) {
 
             this.player.setTexture("player_idle");
@@ -940,9 +962,6 @@ class WorldScene extends Phaser.Scene {
             return;
         }
 
-        const body = this.player.body;
-
-        // XÁC ĐỊNH HƯỚNG
         if (this.moveLeft) {
             this.facing = -1;
         } else if (this.moveRight) {
@@ -957,11 +976,10 @@ class WorldScene extends Phaser.Scene {
         this.dashCooldownUntil =
             time + this.dashCooldown;
 
-        body.setVelocityX(
-            this.facing * this.dashSpeed
+        this.player.body.setVelocity(
+            this.facing * this.dashSpeed,
+            0
         );
-
-        body.setVelocityY(0);
 
         this.player.setFlipX(
             this.facing < 0
@@ -971,10 +989,10 @@ class WorldScene extends Phaser.Scene {
     }
 
     /* =====================================
-       CHARACTER ANIMATION
+       UPDATE PLAYER ANIMATION
     ===================================== */
 
-    updatePlayerAnimation(delta) {
+    updatePlayerAnimation() {
 
         if (!this.player || !this.player.body) {
             return;
@@ -987,27 +1005,24 @@ class WorldScene extends Phaser.Scene {
         const moving =
             Math.abs(body.velocity.x) > 10;
 
-        this.animationTime += delta;
-
-        let newState = "idle";
+        let state = "idle";
 
         if (this.isDashing) {
 
-            newState = "dash";
+            state = "dash";
 
         } else if (!grounded) {
 
-            newState =
+            state =
                 body.velocity.y < 0
                     ? "jump"
                     : "fall";
 
         } else if (moving) {
 
-            newState = "walk";
+            state = "walk";
         }
 
-        // UPDATE FACING
         if (body.velocity.x < -10) {
             this.facing = -1;
         } else if (body.velocity.x > 10) {
@@ -1018,13 +1033,10 @@ class WorldScene extends Phaser.Scene {
             this.facing < 0
         );
 
-        // ĐỔI ANIMATION KHI ĐỔI TRẠNG THÁI
-        if (newState !== this.playerState) {
-
-            this.playPlayerAnimation(newState);
+        if (state !== this.playerState) {
+            this.playPlayerAnimation(state);
         }
 
-        // TÊN NHÂN VẬT
         this.nameText.setPosition(
             this.player.x,
             this.player.y - 48
@@ -1053,7 +1065,7 @@ class WorldScene extends Phaser.Scene {
             this.jumpQueued = false;
             this.isDashing = false;
 
-            this.updatePlayerAnimation(delta);
+            this.updatePlayerAnimation();
 
             return;
         }
@@ -1065,6 +1077,8 @@ class WorldScene extends Phaser.Scene {
         ) {
 
             this.isDashing = false;
+
+            body.setVelocityX(0);
         }
 
         // INPUT
@@ -1087,16 +1101,15 @@ class WorldScene extends Phaser.Scene {
 
         } else {
 
-            body.setVelocityX(0);
+            let velocityX = 0;
 
-            if (left) {
-
-                body.setVelocityX(-220);
-
-            } else if (right) {
-
-                body.setVelocityX(220);
+            if (left && !right) {
+                velocityX = -this.moveSpeed;
+            } else if (right && !left) {
+                velocityX = this.moveSpeed;
             }
+
+            body.setVelocityX(velocityX);
         }
 
         // KEYBOARD JUMP
@@ -1108,22 +1121,23 @@ class WorldScene extends Phaser.Scene {
                 this.keys.SPACE
             );
 
-        // JUMP ONLY WHEN GROUNDED
+        // JUMP
         if (
             !this.isDashing &&
             (this.jumpQueued || keyboardJump) &&
             body.onFloor()
         ) {
 
-            body.setVelocityY(-480);
+            body.setVelocityY(-this.jumpSpeed);
         }
 
         this.jumpQueued = false;
 
-        // UPDATE ANIMATION
-        this.updatePlayerAnimation(delta);
+        // ANIMATION
+        this.updatePlayerAnimation();
 
-        // UPDATE HUD
+        // HUD
         this.updateHUD();
     }
+
 }
