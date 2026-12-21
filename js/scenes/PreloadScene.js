@@ -4,8 +4,7 @@
 /* =========================================
    TOWER - VÔ TẬN THÁP
    PRELOAD SCENE
-   VERSION 0.4.1
-   PLAYER SPRITE ANIMATION
+   VERSION 0.4.3
 ========================================= */
 
 class PreloadScene extends Phaser.Scene {
@@ -15,11 +14,8 @@ class PreloadScene extends Phaser.Scene {
 
         this.loadingText = null;
         this.progressBar = null;
+        this.loadErrors = [];
     }
-
-    /* =====================================
-       PRELOAD
-    ===================================== */
 
     preload() {
 
@@ -32,39 +28,35 @@ class PreloadScene extends Phaser.Scene {
             "TOWER - ĐANG KHỞI TẠO",
             {
                 fontFamily: "monospace",
-                fontSize: "18px",
+                fontSize: "16px",
                 color: "#e5c77a"
             }
         ).setOrigin(0.5);
 
         this.progressBar = this.add.graphics();
 
-        // ẢNH NHÂN VẬT A
+        // PLAYER A - STATIC IMAGE
         this.load.image(
             "player_idle",
-            "/TOWER-OFFLINE-RPG/assets/characters/player/A_idle_reference.png"
+            "assets/characters/player/A_idle_reference.png"
         );
 
-        // SPRITE SHEET NHÂN VẬT A
+        // PLAYER A - SPRITE ATLAS
         this.load.spritesheet(
             "player_atlas",
-            "/TOWER-OFFLINE-RPG/assets/characters/player/A_sprite_atlas_6x6_128.png",
+            "assets/characters/player/A_sprite_atlas_6x6_128.png",
             {
                 frameWidth: 128,
                 frameHeight: 128
             }
         );
 
-        // TIẾN TRÌNH TẢI
+        // LOADING PROGRESS
         this.load.on("progress", (value) => {
 
             this.progressBar.clear();
 
-            this.progressBar.fillStyle(
-                0x292638,
-                1
-            );
-
+            this.progressBar.fillStyle(0x292638, 1);
             this.progressBar.fillRect(
                 width / 2 - 150,
                 height / 2 + 5,
@@ -72,11 +64,7 @@ class PreloadScene extends Phaser.Scene {
                 12
             );
 
-            this.progressBar.fillStyle(
-                0xd4af62,
-                1
-            );
-
+            this.progressBar.fillStyle(0xd4af62, 1);
             this.progressBar.fillRect(
                 width / 2 - 150,
                 height / 2 + 5,
@@ -86,94 +74,82 @@ class PreloadScene extends Phaser.Scene {
 
             this.loadingText.setText(
                 "TOWER - ĐANG KHỞI TẠO " +
-                Math.floor(value * 100) +
-                "%"
+                Math.floor(value * 100) + "%"
             );
         });
 
-        // LỖI TẢI ASSET
+        // LOAD ERROR
         this.load.on("loaderror", (file) => {
 
+            this.loadErrors.push(file.key);
+
             console.error(
-                "TOWER LOAD ERROR:",
+                "[TOWER] LOAD ERROR:",
                 file.key,
                 file.src
             );
         });
 
-        // HOÀN TẤT TẢI
+        // LOAD COMPLETE
         this.load.on("complete", () => {
 
-            this.progressBar.destroy();
-
-            const idleLoaded =
-                this.textures.exists("player_idle");
-
-            const atlasLoaded =
-                this.textures.exists("player_atlas");
-
-            if (atlasLoaded) {
-
-                this.loadingText.setText(
-                    "ĐÃ TẢI SPRITE SHEET"
-                );
-
-                console.log(
-                    "TOWER: PLAYER ATLAS LOADED"
-                );
-
-            } else if (idleLoaded) {
-
-                this.loadingText.setText(
-                    "ĐÃ TẢI ẢNH NHÂN VẬT"
-                );
-
-                console.warn(
-                    "TOWER: ATLAS NOT FOUND"
-                );
-
-            } else {
-
-                this.loadingText.setText(
-                    "KHÔNG TẢI ĐƯỢC NHÂN VẬT"
-                );
-
-                console.error(
-                    "TOWER: PLAYER ASSETS FAILED"
-                );
+            if (this.progressBar) {
+                this.progressBar.destroy();
+                this.progressBar = null;
             }
 
             console.log(
-                "TOWER: ASSETS LOADED"
+                "[TOWER] LOADING COMPLETE",
+                this.loadErrors
             );
         });
     }
 
-    /* =====================================
-       CREATE ANIMATIONS
-    ===================================== */
-
     create() {
 
-        if (this.textures.exists("player_atlas")) {
+        const atlasLoaded =
+            this.textures.exists("player_atlas");
 
-            this.createPlayerAnimations();
+        const idleLoaded =
+            this.textures.exists("player_idle");
+
+        if (atlasLoaded) {
+
+            const texture =
+                this.textures.get("player_atlas");
+
+            const frameCount =
+                texture.frameTotal - 1;
+
+            console.log(
+                "[TOWER] ATLAS FRAMES:",
+                frameCount
+            );
+
+            this.createPlayerAnimations(frameCount);
+
+        } else if (idleLoaded) {
+
+            console.warn(
+                "[TOWER] USING STATIC PLAYER"
+            );
 
         } else {
 
-            console.warn(
-                "TOWER: USING STATIC PLAYER IMAGE"
+            console.error(
+                "[TOWER] NO PLAYER ASSET AVAILABLE"
             );
+        }
+
+        if (this.loadingText) {
+            this.loadingText.destroy();
+            this.loadingText = null;
         }
 
         this.scene.start("WorldScene");
     }
 
-    /* =====================================
-       PLAYER ANIMATIONS
-    ===================================== */
-
-    createPlayerAnimations() {
+    createPlayerAnimations(frameCount) {
 
         const animations = [
             {
@@ -183,7 +159,6 @@ class PreloadScene extends Phaser.Scene {
                 frameRate: 6,
                 repeat: -1
             },
-
             {
                 key: "A_run",
                 start: 6,
@@ -191,7 +166,6 @@ class PreloadScene extends Phaser.Scene {
                 frameRate: 10,
                 repeat: -1
             },
-
             {
                 key: "A_jump",
                 start: 12,
@@ -199,7 +173,6 @@ class PreloadScene extends Phaser.Scene {
                 frameRate: 9,
                 repeat: 0
             },
-
             {
                 key: "A_dash",
                 start: 18,
@@ -207,7 +180,6 @@ class PreloadScene extends Phaser.Scene {
                 frameRate: 14,
                 repeat: 0
             },
-
             {
                 key: "A_magic",
                 start: 24,
@@ -215,7 +187,6 @@ class PreloadScene extends Phaser.Scene {
                 frameRate: 10,
                 repeat: 0
             },
-
             {
                 key: "A_recovery",
                 start: 30,
@@ -227,11 +198,22 @@ class PreloadScene extends Phaser.Scene {
 
         animations.forEach((animation) => {
 
+            if (animation.end >= frameCount) {
+
+                console.warn(
+                    "[TOWER] INVALID ANIMATION:",
+                    animation.key
+                );
+
+                return;
+            }
+
             if (this.anims.exists(animation.key)) {
                 this.anims.remove(animation.key);
             }
 
             this.anims.create({
+
                 key: animation.key,
 
                 frames: this.anims.generateFrameNumbers(
@@ -248,7 +230,8 @@ class PreloadScene extends Phaser.Scene {
         });
 
         console.log(
-            "TOWER: PLAYER ANIMATIONS CREATED"
+            "[TOWER] PLAYER ANIMATIONS CREATED"
         );
     }
+
 }
