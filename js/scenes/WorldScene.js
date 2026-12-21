@@ -4,10 +4,10 @@
 /* =========================================
    TOWER - VÔ TẬN THÁP
    WORLD SCENE
-   VERSION 0.5.1
+   VERSION 0.5.2
    MOBILE RESPONSIVE
    STABLE TOUCH MOVEMENT
-   PLAYER ANIMATION + DASH
+   PLAYER ANIMATION + DASH FIX
 ========================================= */
 
 class WorldScene extends Phaser.Scene {
@@ -46,7 +46,7 @@ class WorldScene extends Phaser.Scene {
         this.dashUntil = 0;
         this.dashCooldownUntil = 0;
 
-        this.dashDuration = 180;
+        this.dashDuration = 280;
         this.dashCooldown = 700;
         this.dashSpeed = 520;
 
@@ -101,6 +101,7 @@ class WorldScene extends Phaser.Scene {
 
         this.positionUI(width, height);
 
+        // KEYBOARD
         if (this.input.keyboard) {
 
             this.cursors =
@@ -166,7 +167,7 @@ class WorldScene extends Phaser.Scene {
 
         this.playPlayerAnimation("idle");
 
-        console.log("[TOWER] WORLD READY 0.5.1");
+        console.log("[TOWER] WORLD READY 0.5.2");
     }
 
     /* =====================================
@@ -1023,6 +1024,8 @@ class WorldScene extends Phaser.Scene {
         if (this.player?.body) {
             this.player.body.setVelocityX(0);
         }
+
+        this.playerState = "";
     }
 
     /* =====================================
@@ -1032,18 +1035,47 @@ class WorldScene extends Phaser.Scene {
     getAnimationKey(state) {
 
         const animationMap = {
-            idle: "A_idle",
-            walk: "A_run",
-            jump: "A_jump",
-            fall: "A_jump",
-            dash: "A_dash"
+
+            idle: [
+                "A_group_1",
+                "A_idle"
+            ],
+
+            walk: [
+                "A_group_2",
+                "A_run"
+            ],
+
+            jump: [
+                "A_group_3",
+                "A_jump"
+            ],
+
+            fall: [
+                "A_group_3",
+                "A_jump"
+            ],
+
+            dash: [
+                "A_group_4",
+                "A_dash"
+            ]
         };
 
-        const key = animationMap[state];
+        const possibleKeys = animationMap[state] || [];
 
-        if (key && this.anims.exists(key)) {
-            return key;
+        for (const key of possibleKeys) {
+
+            if (this.anims.exists(key)) {
+                return key;
+            }
         }
+
+        console.warn(
+            "[TOWER] ANIMATION NOT FOUND:",
+            state,
+            possibleKeys
+        );
 
         return null;
     }
@@ -1063,8 +1095,13 @@ class WorldScene extends Phaser.Scene {
             const current =
                 this.player.anims.currentAnim?.key;
 
+            // Không khởi động lại animation đang chạy
             if (current !== animation) {
-                this.player.play(animation, true);
+
+                this.player.anims.play(
+                    animation,
+                    true
+                );
             }
 
         } else if (
@@ -1099,12 +1136,14 @@ class WorldScene extends Phaser.Scene {
             return;
         }
 
+        // Xác định hướng Dash
         if (this.moveLeft) {
             this.facing = -1;
         } else if (this.moveRight) {
             this.facing = 1;
         }
 
+        // Bắt đầu Dash
         this.isDashing = true;
 
         this.dashUntil =
@@ -1113,6 +1152,7 @@ class WorldScene extends Phaser.Scene {
         this.dashCooldownUntil =
             time + this.dashCooldown;
 
+        // Vận tốc Dash
         this.player.body.setVelocity(
             this.facing * this.dashSpeed,
             0
@@ -1122,7 +1162,12 @@ class WorldScene extends Phaser.Scene {
             this.facing < 0
         );
 
+        // Buộc chuyển sang animation Dash
+        this.playerState = "";
+
         this.playPlayerAnimation("dash");
+
+        console.log("[TOWER] DASH START");
     }
 
     /* =====================================
@@ -1160,6 +1205,7 @@ class WorldScene extends Phaser.Scene {
             state = "walk";
         }
 
+        // Cập nhật hướng nhìn
         if (body.velocity.x < -10) {
             this.facing = -1;
         } else if (body.velocity.x > 10) {
@@ -1170,11 +1216,26 @@ class WorldScene extends Phaser.Scene {
             this.facing < 0
         );
 
-        if (state !== this.playerState) {
+        // Kiểm tra cả state và animation thực tế
+        const expectedAnimation =
+            this.getAnimationKey(state);
+
+        const currentAnimation =
+            this.player.anims.currentAnim?.key;
+
+        if (
+            state !== this.playerState ||
+            (
+                expectedAnimation &&
+                currentAnimation !== expectedAnimation
+            )
+        ) {
             this.playPlayerAnimation(state);
         }
 
+        // Cập nhật tên nhân vật
         if (this.nameText) {
+
             this.nameText.setPosition(
                 this.player.x,
                 this.player.y - 48
@@ -1261,10 +1322,14 @@ class WorldScene extends Phaser.Scene {
 
         // KEYBOARD JUMP
         const keyboardJump =
-            !!this.cursors?.up?.isDown &&
-            Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
-            !!this.keys?.SPACE &&
-            Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
+            (
+                !!this.cursors?.up?.isDown &&
+                Phaser.Input.Keyboard.JustDown(this.cursors.up)
+            ) ||
+            (
+                !!this.keys?.SPACE &&
+                Phaser.Input.Keyboard.JustDown(this.keys.SPACE)
+            );
 
         // JUMP
         if (
