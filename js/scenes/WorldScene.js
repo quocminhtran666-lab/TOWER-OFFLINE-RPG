@@ -4,10 +4,11 @@
 /* =========================================
    TOWER - VÔ TẬN THÁP
    WORLD SCENE
-   VERSION 0.5.2
+   VERSION 0.5.3
    MOBILE RESPONSIVE
    STABLE TOUCH MOVEMENT
-   PLAYER ANIMATION + DASH FIX
+   PLAYER ANIMATION + DASH
+   BASIC ATTACK SYSTEM
 ========================================= */
 
 class WorldScene extends Phaser.Scene {
@@ -49,6 +50,11 @@ class WorldScene extends Phaser.Scene {
         this.dashDuration = 280;
         this.dashCooldown = 700;
         this.dashSpeed = 520;
+
+        // BASIC ATTACK
+        this.isAttacking = false;
+        this.attackUntil = 0;
+        this.attackDuration = 400;
 
         // MOVEMENT SETTINGS
         this.moveSpeed = 220;
@@ -111,7 +117,8 @@ class WorldScene extends Phaser.Scene {
                 A: Phaser.Input.Keyboard.KeyCodes.A,
                 D: Phaser.Input.Keyboard.KeyCodes.D,
                 SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE,
-                SHIFT: Phaser.Input.Keyboard.KeyCodes.SHIFT
+                SHIFT: Phaser.Input.Keyboard.KeyCodes.SHIFT,
+                ATTACK: Phaser.Input.Keyboard.KeyCodes.J
             });
         }
 
@@ -162,12 +169,14 @@ class WorldScene extends Phaser.Scene {
             this.moveLeft = false;
             this.moveRight = false;
             this.jumpQueued = false;
+
             this.isDashing = false;
+            this.isAttacking = false;
         });
 
         this.playPlayerAnimation("idle");
 
-        console.log("[TOWER] WORLD READY 0.5.2");
+        console.log("[TOWER] WORLD READY 0.5.3");
     }
 
     /* =====================================
@@ -580,11 +589,21 @@ class WorldScene extends Phaser.Scene {
             () => {}
         );
 
+        // BASIC ATTACK BUTTON
+        this.attackControl = this.createTouchButton(
+            "⚔",
+            () => {
+                this.requestAttack();
+            },
+            () => {}
+        );
+
         this.touchButtons = [
             this.leftControl,
             this.rightControl,
             this.jumpControl,
-            this.dashControl
+            this.dashControl,
+            this.attackControl
         ];
     }
 
@@ -722,7 +741,8 @@ class WorldScene extends Phaser.Scene {
             [this.leftControl, 48, controlY],
             [this.rightControl, 125, controlY],
             [this.jumpControl, width - 55, controlY],
-            [this.dashControl, width - 130, controlY]
+            [this.dashControl, width - 130, controlY],
+            [this.attackControl, width - 55, controlY - 78]
         ];
 
         positions.forEach(([control, x, y]) => {
@@ -1011,6 +1031,7 @@ class WorldScene extends Phaser.Scene {
         this.moveRight = false;
         this.jumpQueued = false;
         this.isDashing = false;
+        this.isAttacking = false;
 
         this.touchButtons.forEach((control) => {
 
@@ -1026,6 +1047,60 @@ class WorldScene extends Phaser.Scene {
         }
 
         this.playerState = "";
+    }
+
+    /* =====================================
+       BASIC ATTACK
+    ===================================== */
+
+    requestAttack() {
+
+        if (
+            !this.player ||
+            !this.player.body ||
+            this.windowLayer ||
+            this.isAttacking ||
+            this.isDashing
+        ) {
+            return;
+        }
+
+        if (!this.anims.exists("A_attack")) {
+
+            console.error(
+                "[TOWER] ATTACK ANIMATION MISSING"
+            );
+
+            return;
+        }
+
+        // Facing direction
+        if (this.moveLeft) {
+            this.facing = -1;
+        } else if (this.moveRight) {
+            this.facing = 1;
+        }
+
+        this.isAttacking = true;
+
+        this.attackUntil =
+            this.time.now + this.attackDuration;
+
+        // Stop movement
+        this.player.body.setVelocity(0, 0);
+
+        this.player.setFlipX(
+            this.facing < 0
+        );
+
+        this.playerState = "attack";
+
+        this.player.anims.play(
+            "A_attack",
+            true
+        );
+
+        console.log("[TOWER] ATTACK START");
     }
 
     /* =====================================
@@ -1095,7 +1170,6 @@ class WorldScene extends Phaser.Scene {
             const current =
                 this.player.anims.currentAnim?.key;
 
-            // Không khởi động lại animation đang chạy
             if (current !== animation) {
 
                 this.player.anims.play(
@@ -1125,7 +1199,8 @@ class WorldScene extends Phaser.Scene {
             !this.player ||
             !this.player.body ||
             this.windowLayer ||
-            this.isDashing
+            this.isDashing ||
+            this.isAttacking
         ) {
             return;
         }
@@ -1136,14 +1211,12 @@ class WorldScene extends Phaser.Scene {
             return;
         }
 
-        // Xác định hướng Dash
         if (this.moveLeft) {
             this.facing = -1;
         } else if (this.moveRight) {
             this.facing = 1;
         }
 
-        // Bắt đầu Dash
         this.isDashing = true;
 
         this.dashUntil =
@@ -1152,7 +1225,6 @@ class WorldScene extends Phaser.Scene {
         this.dashCooldownUntil =
             time + this.dashCooldown;
 
-        // Vận tốc Dash
         this.player.body.setVelocity(
             this.facing * this.dashSpeed,
             0
@@ -1162,7 +1234,6 @@ class WorldScene extends Phaser.Scene {
             this.facing < 0
         );
 
-        // Buộc chuyển sang animation Dash
         this.playerState = "";
 
         this.playPlayerAnimation("dash");
@@ -1181,6 +1252,20 @@ class WorldScene extends Phaser.Scene {
         }
 
         const body = this.player.body;
+
+        // ATTACK ANIMATION LOCK
+        if (this.isAttacking) {
+
+            if (this.nameText) {
+
+                this.nameText.setPosition(
+                    this.player.x,
+                    this.player.y - 48
+                );
+            }
+
+            return;
+        }
 
         const grounded = body.onFloor();
 
@@ -1205,7 +1290,6 @@ class WorldScene extends Phaser.Scene {
             state = "walk";
         }
 
-        // Cập nhật hướng nhìn
         if (body.velocity.x < -10) {
             this.facing = -1;
         } else if (body.velocity.x > 10) {
@@ -1216,7 +1300,6 @@ class WorldScene extends Phaser.Scene {
             this.facing < 0
         );
 
-        // Kiểm tra cả state và animation thực tế
         const expectedAnimation =
             this.getAnimationKey(state);
 
@@ -1233,7 +1316,6 @@ class WorldScene extends Phaser.Scene {
             this.playPlayerAnimation(state);
         }
 
-        // Cập nhật tên nhân vật
         if (this.nameText) {
 
             this.nameText.setPosition(
@@ -1264,8 +1346,39 @@ class WorldScene extends Phaser.Scene {
             this.moveRight = false;
             this.jumpQueued = false;
             this.isDashing = false;
+            this.isAttacking = false;
 
             this.updatePlayerAnimation();
+
+            return;
+        }
+
+        // KEYBOARD ATTACK
+        if (
+            this.keys?.ATTACK &&
+            Phaser.Input.Keyboard.JustDown(this.keys.ATTACK)
+        ) {
+            this.requestAttack();
+        }
+
+        // END ATTACK
+        if (
+            this.isAttacking &&
+            time >= this.attackUntil
+        ) {
+
+            this.isAttacking = false;
+
+            this.playerState = "";
+        }
+
+        // ATTACK LOCK
+        if (this.isAttacking) {
+
+            body.setVelocityX(0);
+
+            this.updatePlayerAnimation();
+            this.updateHUD();
 
             return;
         }
