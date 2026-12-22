@@ -4,9 +4,9 @@
 /* =========================================
    TOWER - VÔ TẬN THÁP
    PRELOAD SCENE
-   VERSION 0.5.4
+   VERSION 0.5.5
    PLAYER ANIMATION SYNC
-   DASH ANIMATION IMPROVED
+   BASIC ATTACK ANIMATION
 ========================================= */
 
 class PreloadScene extends Phaser.Scene {
@@ -41,15 +41,26 @@ class PreloadScene extends Phaser.Scene {
 
         this.progressBar = this.add.graphics();
 
-        // PLAYER IMAGES
+        // PLAYER IDLE
         this.load.image(
             "player_idle",
             "assets/characters/player/A_idle_reference.png"
         );
 
+        // PLAYER MOVEMENT ATLAS
         this.load.spritesheet(
             "player_atlas",
             "assets/characters/player/A_sprite_atlas_6x6_128.png",
+            {
+                frameWidth: 128,
+                frameHeight: 128
+            }
+        );
+
+        // PLAYER ATTACK ATLAS
+        this.load.spritesheet(
+            "player_attack_atlas",
+            "assets/characters/player/A_attack_atlas_6x6_128.png",
             {
                 frameWidth: 128,
                 frameHeight: 128
@@ -110,6 +121,7 @@ class PreloadScene extends Phaser.Scene {
 
         console.log("[TOWER] PRELOAD SCENE STARTED");
 
+        // MOVEMENT ANIMATIONS
         if (this.textures.exists("player_atlas")) {
 
             const texture =
@@ -132,6 +144,9 @@ class PreloadScene extends Phaser.Scene {
             );
         }
 
+        // ATTACK ANIMATION
+        this.createAttackAnimation();
+
         // REMOVE LOADING UI
         if (this.loadingText) {
             this.loadingText.destroy();
@@ -152,7 +167,8 @@ class PreloadScene extends Phaser.Scene {
                 jump: this.anims.exists("A_jump"),
                 dash: this.anims.exists("A_dash"),
                 magic: this.anims.exists("A_magic"),
-                recovery: this.anims.exists("A_recovery")
+                recovery: this.anims.exists("A_recovery"),
+                attack: this.anims.exists("A_attack")
             }
         );
 
@@ -284,6 +300,68 @@ class PreloadScene extends Phaser.Scene {
 
         console.log(
             "[TOWER] ALL PLAYER ANIMATIONS CREATED"
+        );
+    }
+
+    /* =====================================
+       BASIC ATTACK ANIMATION
+    ===================================== */
+
+    createAttackAnimation() {
+
+        if (!this.textures.exists("player_attack_atlas")) {
+
+            console.error(
+                "[TOWER] ATTACK ATLAS NOT FOUND"
+            );
+
+            return;
+        }
+
+        const texture =
+            this.textures.get("player_attack_atlas");
+
+        const frameCount =
+            texture.frameTotal - 1;
+
+        if (frameCount < 6) {
+
+            console.error(
+                "[TOWER] ATTACK ATLAS HAS TOO FEW FRAMES:",
+                frameCount
+            );
+
+            return;
+        }
+
+        if (this.anims.exists("A_attack")) {
+            this.anims.remove("A_attack");
+        }
+
+        const frames =
+            this.anims.generateFrameNumbers(
+                "player_attack_atlas",
+                {
+                    start: 0,
+                    end: 5
+                }
+            );
+
+        this.anims.create({
+
+            key: "A_attack",
+
+            frames: frames,
+
+            frameRate: 18,
+
+            repeat: 0
+        });
+
+        console.log(
+            "[TOWER] ATTACK ANIMATION CREATED:",
+            frames.length,
+            "FRAMES"
         );
     }
 
