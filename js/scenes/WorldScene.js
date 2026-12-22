@@ -4,11 +4,12 @@
 /* =========================================
    TOWER - VÔ TẬN THÁP
    WORLD SCENE
-   VERSION 0.5.3
+   VERSION 0.5.4
    MOBILE RESPONSIVE
    STABLE TOUCH MOVEMENT
    PLAYER ANIMATION + DASH
    BASIC ATTACK SYSTEM
+   ATTACK BUTTON POSITION FIX
 ========================================= */
 
 class WorldScene extends Phaser.Scene {
@@ -69,9 +70,9 @@ class WorldScene extends Phaser.Scene {
         this.resizeHandler = null;
     }
 
-    /* =====================================
-       CREATE
-    ===================================== */
+    // =====================================
+    // CREATE
+    // =====================================
 
     create() {
 
@@ -176,12 +177,12 @@ class WorldScene extends Phaser.Scene {
 
         this.playPlayerAnimation("idle");
 
-        console.log("[TOWER] WORLD READY 0.5.3");
+        console.log("[TOWER] WORLD READY 0.5.4");
     }
 
-    /* =====================================
-       FLOOR
-    ===================================== */
+    // =====================================
+    // FLOOR
+    // =====================================
 
     createFloor(width, height) {
 
@@ -199,9 +200,9 @@ class WorldScene extends Phaser.Scene {
         );
     }
 
-    /* =====================================
-       PLAYER
-    ===================================== */
+    // =====================================
+    // PLAYER
+    // =====================================
 
     createPlayer(height) {
 
@@ -225,7 +226,6 @@ class WorldScene extends Phaser.Scene {
         this.player.setDisplaySize(52, 65);
 
         this.player.body.setSize(38, 58);
-
         this.player.body.setCollideWorldBounds(true);
 
         this.player.body.setMaxVelocity(
@@ -263,9 +263,9 @@ class WorldScene extends Phaser.Scene {
         );
     }
 
-    /* =====================================
-       BACKGROUND
-    ===================================== */
+    // =====================================
+    // BACKGROUND
+    // =====================================
 
     createBackground(width, height) {
 
@@ -313,9 +313,9 @@ class WorldScene extends Phaser.Scene {
         this.backgroundGraphics = graphics;
     }
 
-    /* =====================================
-       HUD
-    ===================================== */
+    // =====================================
+    // HUD
+    // =====================================
 
     createHUD() {
 
@@ -478,9 +478,9 @@ class WorldScene extends Phaser.Scene {
         );
     }
 
-    /* =====================================
-       MENU BUTTONS
-    ===================================== */
+    // =====================================
+    // MENU BUTTONS
+    // =====================================
 
     createMenuButtons() {
 
@@ -543,9 +543,9 @@ class WorldScene extends Phaser.Scene {
         });
     }
 
-    /* =====================================
-       TOUCH CONTROLS
-    ===================================== */
+    // =====================================
+    // TOUCH CONTROLS
+    // =====================================
 
     createTouchControls() {
 
@@ -589,7 +589,6 @@ class WorldScene extends Phaser.Scene {
             () => {}
         );
 
-        // BASIC ATTACK BUTTON
         this.attackControl = this.createTouchButton(
             "⚔",
             () => {
@@ -701,9 +700,9 @@ class WorldScene extends Phaser.Scene {
             this.rightPointers.size > 0;
     }
 
-    /* =====================================
-       RESPONSIVE UI
-    ===================================== */
+    // =====================================
+    // RESPONSIVE UI
+    // =====================================
 
     positionUI(width, height) {
 
@@ -735,17 +734,22 @@ class WorldScene extends Phaser.Scene {
             item.label.setPosition(menuX, y);
         });
 
+        // TOUCH BUTTON POSITIONS
         const controlY = height - 58;
 
         const positions = [
             [this.leftControl, 48, controlY],
             [this.rightControl, 125, controlY],
-            [this.jumpControl, width - 55, controlY],
+
+            // ATTACK - DASH - JUMP
+            [this.attackControl, width - 205, controlY],
             [this.dashControl, width - 130, controlY],
-            [this.attackControl, width - 55, controlY - 78]
+            [this.jumpControl, width - 55, controlY]
         ];
 
         positions.forEach(([control, x, y]) => {
+
+            if (!control) return;
 
             control.button.setPosition(x, y);
             control.text.setPosition(x, y);
@@ -789,9 +793,9 @@ class WorldScene extends Phaser.Scene {
         }
     }
 
-    /* =====================================
-       WINDOWS
-    ===================================== */
+    // =====================================
+    // WINDOWS
+    // =====================================
 
     openWindow(title, type) {
 
@@ -899,9 +903,9 @@ class WorldScene extends Phaser.Scene {
         layer.add(body);
     }
 
-    /* =====================================
-       WINDOW CONTENT
-    ===================================== */
+    // =====================================
+    // WINDOW CONTENT
+    // =====================================
 
     getWindowContent(type) {
 
@@ -1011,9 +1015,9 @@ class WorldScene extends Phaser.Scene {
         }
     }
 
-    /* =====================================
-       CLOSE WINDOW
-    ===================================== */
+    // =====================================
+    // CLOSE WINDOW
+    // =====================================
 
     closeWindow() {
 
@@ -1030,6 +1034,7 @@ class WorldScene extends Phaser.Scene {
         this.moveLeft = false;
         this.moveRight = false;
         this.jumpQueued = false;
+
         this.isDashing = false;
         this.isAttacking = false;
 
@@ -1049,9 +1054,9 @@ class WorldScene extends Phaser.Scene {
         this.playerState = "";
     }
 
-    /* =====================================
-       BASIC ATTACK
-    ===================================== */
+    // =====================================
+    // BASIC ATTACK
+    // =====================================
 
     requestAttack() {
 
@@ -1074,7 +1079,6 @@ class WorldScene extends Phaser.Scene {
             return;
         }
 
-        // Facing direction
         if (this.moveLeft) {
             this.facing = -1;
         } else if (this.moveRight) {
@@ -1086,7 +1090,6 @@ class WorldScene extends Phaser.Scene {
         this.attackUntil =
             this.time.now + this.attackDuration;
 
-        // Stop movement
         this.player.body.setVelocity(0, 0);
 
         this.player.setFlipX(
@@ -1103,9 +1106,9 @@ class WorldScene extends Phaser.Scene {
         console.log("[TOWER] ATTACK START");
     }
 
-    /* =====================================
-       ANIMATION KEY
-    ===================================== */
+    // =====================================
+    // ANIMATION KEY
+    // =====================================
 
     getAnimationKey(state) {
 
@@ -1155,9 +1158,9 @@ class WorldScene extends Phaser.Scene {
         return null;
     }
 
-    /* =====================================
-       PLAYER ANIMATION
-    ===================================== */
+    // =====================================
+    // PLAYER ANIMATION
+    // =====================================
 
     playPlayerAnimation(state) {
 
@@ -1189,9 +1192,9 @@ class WorldScene extends Phaser.Scene {
         this.playerState = state;
     }
 
-    /* =====================================
-       DASH
-    ===================================== */
+    // =====================================
+    // DASH
+    // =====================================
 
     requestDash() {
 
@@ -1241,9 +1244,9 @@ class WorldScene extends Phaser.Scene {
         console.log("[TOWER] DASH START");
     }
 
-    /* =====================================
-       UPDATE PLAYER ANIMATION
-    ===================================== */
+    // =====================================
+    // UPDATE PLAYER ANIMATION
+    // =====================================
 
     updatePlayerAnimation() {
 
@@ -1253,7 +1256,6 @@ class WorldScene extends Phaser.Scene {
 
         const body = this.player.body;
 
-        // ATTACK ANIMATION LOCK
         if (this.isAttacking) {
 
             if (this.nameText) {
@@ -1325,9 +1327,9 @@ class WorldScene extends Phaser.Scene {
         }
     }
 
-    /* =====================================
-       UPDATE
-    ===================================== */
+    // =====================================
+    // UPDATE
+    // =====================================
 
     update(time, delta) {
 
@@ -1368,7 +1370,6 @@ class WorldScene extends Phaser.Scene {
         ) {
 
             this.isAttacking = false;
-
             this.playerState = "";
         }
 
@@ -1409,7 +1410,6 @@ class WorldScene extends Phaser.Scene {
         ) {
 
             this.isDashing = false;
-
             body.setVelocityX(0);
         }
 
@@ -1456,10 +1456,7 @@ class WorldScene extends Phaser.Scene {
 
         this.jumpQueued = false;
 
-        // ANIMATION
         this.updatePlayerAnimation();
-
-        // HUD
         this.updateHUD();
     }
 
